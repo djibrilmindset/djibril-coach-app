@@ -732,7 +732,7 @@ body{
     section.style.display = 'block';
     count.textContent = r.pending.length;
     list.innerHTML = r.pending.map((q) => {
-      const s = q.students || {};
+      const s = q.student || q.students || {};
       const name = s.first_name || s.email || 'élève';
       const time = q.qualified_at ? timeAgo(q.qualified_at) : '—';
       const txt = q.qualified_question || q.initial_question;
@@ -759,7 +759,7 @@ body{
   function openAnswerModal(qid, q){
     if(!q) return;
     overlay.hidden = false;
-    const s = q.students || {};
+    const s = q.student || q.students || {};
     const threadHTML = (q.thread||[]).map((m) => {
       const role = m.role === 'student' ? (s.first_name || 'Élève') : 'IA creuseur';
       return `<div class="qa-thread-msg"><span class="role">${role}</span>${m.text}</div>`;
