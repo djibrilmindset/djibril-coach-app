@@ -376,6 +376,13 @@ body{
     <div id="qa-pending-list"></div>
   </div>
 
+  <!-- LIVES ADMIN — accès rapide vers les 4 collaborateurs + mes 2 catégories (Phase 5) -->
+  <div class="lives-admin-nav" style="margin-bottom:32px;padding:18px 20px;background:rgba(232,168,149,.08);border:1.5px solid rgba(232,168,149,.4);border-radius:6px">
+    <h3 style="font-family:var(--display);font-weight:900;font-size:1.05rem;color:var(--ink);margin-bottom:6px">Lives de la semaine</h3>
+    <p style="font-family:var(--serif);font-style:italic;color:var(--ink-soft);font-size:.88rem;margin-bottom:14px">Tu vois TOUT ici. Tes intervenants ont chacun leur admin filtré.</p>
+    <div id="lives-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px"></div>
+  </div>
+
   <!-- STUDENTS — vue condensée par défaut, focus mental -->
   <div class="students-section">
     <h3>
@@ -577,6 +584,44 @@ body{
   });
 
   document.getElementById('btn-add-student').addEventListener('click', ()=>openStudentForm('add'));
+
+  // Phase 5 — Render lives admin grid (mes 2 + 4 collaborateurs)
+  async function loadLivesGrid(){
+    const grid = document.getElementById('lives-grid');
+    if(!grid) return;
+    const SUPA_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ibmJzbGpxdG9senp1cW5reWFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzODk2MDYsImV4cCI6MjA4Mzk2NTYwNn0.0Io_TLbntyxYeUUcv_krbcl4txHp6wSwdMy_BzORmV4';
+    try {
+      const r = await fetch('https://nbnbsljqtolzzuqnkyae.supabase.co/rest/v1/live_categories?is_visible=eq.true&select=id,label,intervenant_first_name,day_of_week,start_hour,skool_url,admin_secret_token,frequency_weeks&order=day_of_week.asc', {
+        headers: { 'apikey': SUPA_ANON }
+      });
+      const cats = await r.json();
+      const dayNames = ['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+      const adminSlugMap = {
+        cold_calling: 'https://djibrilmindset.github.io/ilies-coldcalling-admin/',
+        vente_nego:   'https://djibrilmindset.github.io/arthur-vente-admin/',
+        monde_b2b:    'https://djibrilmindset.github.io/ali-postureb2b-admin/',
+        smma:         'https://djibrilmindset.github.io/gary-smma-admin/',
+      };
+      grid.innerHTML = cats.map(c => {
+        const isDjibril = c.intervenant_first_name === 'Djibril';
+        const adminUrl = adminSlugMap[c.id];
+        const freqLabel = c.frequency_weeks > 1 ? ' · 1 sem/' + c.frequency_weeks : '';
+        return `
+          <div style="padding:14px 16px;background:rgba(255,252,245,.85);border:1.5px solid var(--line,#ddd);border-radius:5px;box-shadow:3px 3px 0 rgba(232,168,149,.18)">
+            <div style="font-family:var(--mono,monospace);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-mute,#666);margin-bottom:4px">${dayNames[c.day_of_week]} ${String(c.start_hour).padStart(2,'0')}h${freqLabel}</div>
+            <div style="font-family:var(--display,serif);font-weight:900;font-size:1.05rem;color:var(--ink,#1a1614);margin-bottom:2px">${c.label}</div>
+            <div style="font-family:var(--serif,Georgia,serif);font-style:italic;font-size:.85rem;color:var(--ink-soft,#555);margin-bottom:10px">avec ${c.intervenant_first_name}${isDjibril ? ' (toi)' : ''}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${c.skool_url ? `<a href="${c.skool_url}" target="_blank" rel="noopener" style="display:inline-block;padding:5px 10px;background:var(--ink,#1a1614);color:#f3ecdf;text-decoration:none;font-family:var(--mono,monospace);font-size:9px;letter-spacing:.1em;text-transform:uppercase;border-radius:3px">Skool ↗</a>` : ''}
+              ${adminUrl && !isDjibril ? `<a href="${adminUrl}" target="_blank" rel="noopener" style="display:inline-block;padding:5px 10px;background:rgba(232,168,149,.3);color:var(--ink,#1a1614);text-decoration:none;font-family:var(--mono,monospace);font-size:9px;letter-spacing:.1em;text-transform:uppercase;border-radius:3px">Admin ${c.intervenant_first_name} ↗</a>` : ''}
+              ${isDjibril ? `<span style="display:inline-block;padding:5px 10px;background:rgba(29,138,111,.18);color:var(--jade,#1d8a6f);font-family:var(--mono,monospace);font-size:9px;letter-spacing:.1em;text-transform:uppercase;border-radius:3px;font-weight:600">À toi de tenir</span>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    } catch(e){
+      grid.innerHTML = '<div style="padding:14px;color:var(--crit,#c43);font-family:monospace;font-size:11px">Erreur chargement lives : ' + (e.message||'') + '</div>';
+    }
+  }
 
   async function load(){
     try {
@@ -1396,7 +1441,9 @@ body{
     if(_coachUser){
       load();
       loadPending();
+      loadLivesGrid();
       setInterval(() => { if(_coachUser){ load(); loadPending(); } }, 30000);
+      setInterval(loadLivesGrid, 5 * 60 * 1000); // refresh lives grid every 5 min
     }
   })();
 })();
