@@ -597,10 +597,10 @@ body{
       const cats = await r.json();
       const dayNames = ['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
       const adminSlugMap = {
-        cold_calling: 'https://djibrilmindset.github.io/ilies-coldcalling-admin/',
-        vente_nego:   'https://djibrilmindset.github.io/arthur-vente-admin/',
-        monde_b2b:    'https://djibrilmindset.github.io/ali-postureb2b-admin/',
-        smma:         'https://djibrilmindset.github.io/gary-smma-admin/',
+        cold_calling: 'https://ilies-coldcalling-admin.vercel.app/',
+        vente_nego:   'https://arthur-vente-admin.vercel.app/',
+        monde_b2b:    'https://ali-postureb2b-admin.vercel.app/',
+        smma:         'https://gary-smma-admin.vercel.app/',
       };
       grid.innerHTML = cats.map(c => {
         const isDjibril = c.intervenant_first_name === 'Djibril';
