@@ -401,8 +401,9 @@ body{
 </div>
 
 <!-- STUDENT FORM MODAL (add / edit) -->
-<div class="overlay" id="overlay-form" hidden style="background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;position:fixed;inset:0;z-index:9999">
-  <div class="modal" id="modal-form" style="background:var(--paper,#f6f1e8);padding:24px;max-width:480px;width:90%;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-family:var(--serif,Georgia,serif)">
+<div id="overlay-form" style="display:none;background:rgba(0,0,0,0.55);align-items:center;justify-content:center;position:fixed;inset:0;z-index:9999">
+  <div class="modal" id="modal-form" style="background:var(--paper,#f6f1e8);padding:24px;max-width:480px;width:90%;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-family:var(--serif,Georgia,serif);position:relative">
+    <button type="button" id="sf-close-x" aria-label="Fermer" style="position:absolute;top:10px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line,#ccc);background:#fff;cursor:pointer;font-size:18px;line-height:1;color:var(--ink,#1a1614);display:flex;align-items:center;justify-content:center;font-family:inherit">×</button>
     <h3 id="sf-title" style="margin:0 0 16px;font-size:1.3rem">Ajouter un élève</h3>
     <form id="student-form" autocomplete="off">
       <input type="hidden" id="sf-id" />
@@ -515,6 +516,8 @@ body{
   // ── Student form (add / edit) ──────────────────────────
   function openStudentForm(mode, id){
     const ov = document.getElementById('overlay-form');
+    ov.style.display = 'flex';
+    ov.removeAttribute('hidden');
     const err = document.getElementById('sf-error');
     err.style.display = 'none'; err.textContent = '';
     document.getElementById('sf-id').value = id || '';
@@ -544,11 +547,16 @@ body{
   }
 
   function closeStudentForm(){
-    document.getElementById('overlay-form').hidden = true;
+    const ov = document.getElementById('overlay-form');
+    ov.style.display = 'none';
+    ov.setAttribute('hidden', '');
   }
 
   document.getElementById('sf-cancel').addEventListener('click', closeStudentForm);
+  document.getElementById('sf-close-x').addEventListener('click', closeStudentForm);
   document.getElementById('overlay-form').addEventListener('click', (ev)=>{ if(ev.target.id === 'overlay-form') closeStudentForm(); });
+  // ESC pour fermer
+  document.addEventListener('keydown', (ev)=>{ if(ev.key === 'Escape' && document.getElementById('overlay-form').style.display !== 'none') closeStudentForm(); });
 
   document.getElementById('student-form').addEventListener('submit', async (ev)=>{
     ev.preventDefault();
