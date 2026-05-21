@@ -385,6 +385,7 @@ body{
       Élèves
       <span class="count-hint" id="students-count">—</span>
       <button class="toggle-detail" id="toggle-extras" title="Afficher CA / calls / heures">+ détail prod</button>
+      <button class="toggle-detail" id="btn-add-student" title="Ajouter un nouvel élève" style="background:var(--jade,#1d8a6f);color:#fff;border:none">+ ajouter élève</button>
     </h3>
     <div id="students-list"><div class="loading">Chargement...</div></div>
   </div>
@@ -393,6 +394,26 @@ body{
 <!-- DETAIL MODAL -->
 <div class="overlay" id="overlay" hidden>
   <div class="modal" id="modal"></div>
+</div>
+
+<!-- STUDENT FORM MODAL (add / edit) -->
+<div class="overlay" id="overlay-form" hidden style="background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;position:fixed;inset:0;z-index:9999">
+  <div class="modal" id="modal-form" style="background:var(--paper,#f6f1e8);padding:24px;max-width:480px;width:90%;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.25);font-family:var(--serif,Georgia,serif)">
+    <h3 id="sf-title" style="margin:0 0 16px;font-size:1.3rem">Ajouter un élève</h3>
+    <form id="student-form" autocomplete="off">
+      <input type="hidden" id="sf-id" />
+      <label style="display:block;margin-bottom:12px"><span style="display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;color:var(--ink-mute,#666)">Email <span style="color:#c43">*</span></span><input type="email" id="sf-email" required style="width:100%;padding:8px 10px;border:1.5px solid var(--line,#ccc);font-size:14px;font-family:inherit;border-radius:3px"/></label>
+      <label style="display:block;margin-bottom:12px"><span style="display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;color:var(--ink-mute,#666)">Prénom <span style="color:#c43">*</span></span><input type="text" id="sf-first" required style="width:100%;padding:8px 10px;border:1.5px solid var(--line,#ccc);font-size:14px;font-family:inherit;border-radius:3px"/></label>
+      <label style="display:block;margin-bottom:12px"><span style="display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;color:var(--ink-mute,#666)">Nom complet</span><input type="text" id="sf-full" style="width:100%;padding:8px 10px;border:1.5px solid var(--line,#ccc);font-size:14px;font-family:inherit;border-radius:3px"/></label>
+      <label style="display:block;margin-bottom:12px"><span style="display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;color:var(--ink-mute,#666)">Couleur</span><select id="sf-color" style="width:100%;padding:8px 10px;border:1.5px solid var(--line,#ccc);font-size:14px;font-family:inherit;border-radius:3px"><option value="ember">ember</option><option value="jade">jade</option><option value="plum">plum</option><option value="indigo">indigo</option><option value="amber">amber</option></select></label>
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:16px;font-size:13px"><input type="checkbox" id="sf-active" checked/> Actif (reçoit les relances)</label>
+      <div id="sf-error" style="color:#c43;font-size:13px;margin-bottom:10px;display:none"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button type="button" id="sf-cancel" style="padding:8px 16px;background:transparent;border:1px solid var(--line,#ccc);cursor:pointer;border-radius:3px;font-family:inherit">Annuler</button>
+        <button type="submit" id="sf-save" style="padding:8px 16px;background:var(--ink,#1a1614);color:var(--paper,#f6f1e8);border:none;cursor:pointer;border-radius:3px;font-family:inherit;font-weight:600">Enregistrer</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <script>
@@ -486,6 +507,79 @@ body{
     if(!w) return '';
     return `<span class="mood-chip" title="État mental du jour">"${w}"</span>`;
   }
+
+  // ── Student form (add / edit) ──────────────────────────
+  function openStudentForm(mode, id){
+    const ov = document.getElementById('overlay-form');
+    const err = document.getElementById('sf-error');
+    err.style.display = 'none'; err.textContent = '';
+    document.getElementById('sf-id').value = id || '';
+    document.getElementById('sf-title').textContent = mode === 'edit' ? 'Modifier l\'élève' : 'Ajouter un élève';
+
+    if(mode === 'edit' && id){
+      // Préremplir depuis la liste actuelle ou fetch /coach/students/:id
+      fetch(API + '/coach/students/' + id).then(r=>r.json()).then(data=>{
+        const stu = data.student || {};
+        document.getElementById('sf-email').value = stu.email || '';
+        document.getElementById('sf-first').value = stu.first_name || '';
+        document.getElementById('sf-full').value  = stu.full_name || '';
+        document.getElementById('sf-color').value = stu.color || 'ember';
+        document.getElementById('sf-active').checked = (stu.is_active !== false);
+      }).catch(()=>{
+        err.style.display = 'block';
+        err.textContent = 'Impossible de charger les données de l\'élève';
+      });
+    } else {
+      document.getElementById('sf-email').value = '';
+      document.getElementById('sf-first').value = '';
+      document.getElementById('sf-full').value  = '';
+      document.getElementById('sf-color').value = 'ember';
+      document.getElementById('sf-active').checked = true;
+    }
+    ov.hidden = false;
+  }
+
+  function closeStudentForm(){
+    document.getElementById('overlay-form').hidden = true;
+  }
+
+  document.getElementById('sf-cancel').addEventListener('click', closeStudentForm);
+  document.getElementById('overlay-form').addEventListener('click', (ev)=>{ if(ev.target.id === 'overlay-form') closeStudentForm(); });
+
+  document.getElementById('student-form').addEventListener('submit', async (ev)=>{
+    ev.preventDefault();
+    const id = document.getElementById('sf-id').value;
+    const err = document.getElementById('sf-error');
+    const btn = document.getElementById('sf-save');
+    const payload = {
+      email: document.getElementById('sf-email').value.trim(),
+      first_name: document.getElementById('sf-first').value.trim(),
+      full_name: document.getElementById('sf-full').value.trim() || document.getElementById('sf-first').value.trim(),
+      color: document.getElementById('sf-color').value,
+      is_active: document.getElementById('sf-active').checked,
+    };
+    if(!payload.email || !payload.first_name){
+      err.style.display = 'block'; err.textContent = 'Email + prénom requis'; return;
+    }
+    btn.disabled = true; btn.textContent = '...';
+    try {
+      const url = id ? (API + '/coach/students/' + id) : (API + '/coach/students');
+      const method = id ? 'PATCH' : 'POST';
+      const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const j = await r.json();
+      if(!r.ok || !j.ok){
+        err.style.display = 'block'; err.textContent = j.error || ('HTTP ' + r.status);
+        btn.disabled = false; btn.textContent = 'Enregistrer'; return;
+      }
+      closeStudentForm();
+      load();
+    } catch(e){
+      err.style.display = 'block'; err.textContent = 'Erreur réseau : ' + e.message;
+      btn.disabled = false; btn.textContent = 'Enregistrer';
+    }
+  });
+
+  document.getElementById('btn-add-student').addEventListener('click', ()=>openStudentForm('add'));
 
   async function load(){
     try {
@@ -586,13 +680,39 @@ body{
               <span class="ex-item">${calls}<b>calls</b></span>
               <span class="ex-item">${ca.toFixed(0)}<b>€</b></span>
             </div>
+            <div class="student-row-actions" style="display:flex;gap:6px;margin-left:8px">
+              <button class="btn-row-edit" data-action="edit" data-id="${s.id}" title="Modifier" style="background:transparent;border:1px solid var(--line,#ddd);padding:4px 8px;font-size:14px;cursor:pointer;border-radius:4px">✎</button>
+              <button class="btn-row-del" data-action="del" data-id="${s.id}" data-name="${(name||'').replace(/"/g,'&quot;')}" title="Supprimer" style="background:transparent;border:1px solid var(--line,#ddd);padding:4px 8px;font-size:14px;cursor:pointer;border-radius:4px">🗑</button>
+            </div>
           </div>`;
         }).join('') +
         '</div>';
 
-      // Click → detail
+      // Click → detail (sauf si click sur bouton d'action)
       document.querySelectorAll('.student-row-condensed').forEach(row => {
-        row.addEventListener('click', () => showDetail(row.dataset.id));
+        row.addEventListener('click', (ev) => {
+          if(ev.target.closest('[data-action]')) return;
+          showDetail(row.dataset.id);
+        });
+      });
+      // Edit buttons
+      document.querySelectorAll('[data-action="edit"]').forEach(b => {
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); openStudentForm('edit', b.dataset.id); });
+      });
+      // Delete buttons
+      document.querySelectorAll('[data-action="del"]').forEach(b => {
+        b.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          const id = b.dataset.id;
+          const nm = b.dataset.name || 'cet élève';
+          if(!confirm('Retirer ' + nm + ' (soft-delete réversible, données conservées) ?')) return;
+          try {
+            const r = await fetch(API + '/coach/students/' + id, { method: 'DELETE' });
+            const j = await r.json();
+            if(j.ok) { alert(nm + ' retiré (mode: ' + (j.mode||'?') + ')'); load(); }
+            else alert('Erreur: ' + (j.error||'inconnue'));
+          } catch(e) { alert('Erreur réseau: ' + e.message); }
+        });
       });
 
     } catch(e){
