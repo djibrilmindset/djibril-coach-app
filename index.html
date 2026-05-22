@@ -693,13 +693,28 @@ body{
       }
       document.getElementById('students-count').textContent = `${students.length} en suivi`;
 
-      // Tri : alertes en haut, puis remplies, puis manquants
+      // ── DRIFT RADAR (D, 2026-05-22) ─────────────────────────
+      // Tier priority pour spotter qui glisse vers abandon :
+      //   0 = silence ≥ 3j ET pas rempli aujourd'hui → 🔴 RISQUE ABANDON
+      //   1 = crit mental aujourd'hui (stress ≥ 8 etc.)
+      //   2 = warn mental aujourd'hui
+      //   3 = silence 2j sans alerte
+      //   4 = rempli aujourd'hui
+      //   5 = manquant aujourd'hui (1j de silence)
+      function driftScore(s){
+        const lvl = maxSignalLvl(mentalSignals(s.today_entry||{}));
+        const days = s.days_since_last;
+        const hasFilled = !!s.has_filled;
+        if(days !== null && days >= 3 && !hasFilled) return 0;
+        if(lvl === 'crit') return 1;
+        if(lvl === 'warn') return 2;
+        if(days !== null && days >= 2 && !hasFilled) return 3;
+        if(hasFilled) return 4;
+        return 5;
+      }
       const sorted = [...students].sort((a,b)=>{
-        const la = maxSignalLvl(mentalSignals(a.today_entry||{}));
-        const lb = maxSignalLvl(mentalSignals(b.today_entry||{}));
-        const scoreA = la==='crit'?0 : la==='warn'?1 : a.has_filled?2 : 3;
-        const scoreB = lb==='crit'?0 : lb==='warn'?1 : b.has_filled?2 : 3;
-        if(scoreA !== scoreB) return scoreA - scoreB;
+        const sa = driftScore(a), sb = driftScore(b);
+        if(sa !== sb) return sa - sb;
         return (a.first_name||a.email).localeCompare(b.first_name||b.email);
       });
 
@@ -709,12 +724,28 @@ body{
           const name = s.full_name || s.first_name || s.email;
           const sigs = mentalSignals(e);
           const lvl = maxSignalLvl(sigs);
-          const alertCls = lvl==='crit'?'has-alert':(lvl==='warn'?'has-warn':'');
+          // Drift radar: classes prioritaires sur signal mental
+          const tier = driftScore(s);
+          const driftCls = tier === 0 ? 'has-alert is-drift' : (tier === 3 ? 'has-warn is-drift' : '');
+          const alertCls = lvl==='crit'?'has-alert':(lvl==='warn'?'has-warn':driftCls);
           const dot = s.has_filled ? 'ok' : 'miss';
-          // Détails prod cachés par défaut, affichés via toggle .show-extras
           const ca = (e.ca_eur||0);
           const calls = (e.calls||0);
           const hours = (e.hours_worked||0);
+          // Chip drift (silence depuis N jours)
+          const days = s.days_since_last;
+          let driftChip = '';
+          if(days !== null && days >= 3 && !s.has_filled){
+            driftChip = `<span class="sig crit" style="margin-left:4px">🔴 ${days}j sans fiche</span>`;
+          } else if(days !== null && days >= 2 && !s.has_filled){
+            driftChip = `<span class="sig warn" style="margin-left:4px">🟠 ${days}j sans fiche</span>`;
+          } else if(s.has_filled){
+            driftChip = '';
+          } else if(days === 1){
+            driftChip = `<span style="font-family:var(--mono);font-size:9px;color:var(--ink-mute);letter-spacing:.08em">manquant aujourd'hui</span>`;
+          } else if(days === null){
+            driftChip = `<span class="sig warn" style="margin-left:4px">⚪ jamais rempli</span>`;
+          }
           return `<div class="student-row-condensed ${alertCls}" data-id="${s.id}">
             <span class="status-dot ${dot}" title="${s.has_filled?'Fiche faite':'Manquant'}"></span>
             <div class="student-row-condensed__name">
@@ -723,6 +754,7 @@ body{
             </div>
             <div class="student-row-condensed__center">
               ${moodChip(e)}
+              ${driftChip}
               ${s.has_filled ? metersHTML(e) : '<span style="font-family:var(--mono);font-size:9px;color:var(--ink-mute);letter-spacing:.1em;text-transform:uppercase">— pas rempli</span>'}
             </div>
             <div class="student-extras">
