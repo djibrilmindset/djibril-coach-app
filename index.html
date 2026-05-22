@@ -1228,16 +1228,15 @@ body{
           const noteIcon = (e.free_note && e.free_note.length>0)
             ? `<span class="note-pin" data-note="${(e.free_note||'').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" title="${(e.free_note||'').replace(/"/g,'&quot;').replace(/</g,'&lt;')}">📝</span>`
             : '';
+          // Demande user 2026-05-22 : colonnes raw uniquement, drop BE et Pts (dérivés)
           return `<tr class="entry-row${sep}${todayCls}" data-date="${e.entry_date}">
             <td class="dow">${dow(e.entry_date)}</td>
             <td>${fmtDate(e.entry_date)} ${noteIcon}${saveCountIcon(e.save_count)}</td>
             <td>${hrs}h</td>
             <td>${fulEmoji(ful)} ${ful}</td>
             <td>${e.calls||0}</td>
-            <td>${wbTot?wbPos+'/'+wbTot:'—'}</td>
             <td>${e.live?'Oui':'—'}</td>
             <td>${(e.ca_eur||0).toFixed(0)}€</td>
-            <td><strong>${pts(e)}</strong></td>
           </tr>`;
         }).join('');
 
@@ -1249,23 +1248,9 @@ body{
             <button class="filter-btn" data-range="7">7 j</button>
           </div>
           <table id="entriesTable">
-            <thead><tr><th></th><th>Date</th><th>H.</th><th>Épan.</th><th>Calls</th><th>BE</th><th>Live</th><th>CA</th><th>Pts</th></tr></thead>
+            <thead><tr><th></th><th>Date</th><th>H.</th><th>Épan.</th><th>Calls</th><th>Live</th><th>CA</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
-          ${weekKeys.length > 1 ? `
-          <div class="week-summary">
-            <h5>Récapitulatif par semaine</h5>
-            ${weekKeys.map(wk => {
-              const w = weeks[wk];
-              const avgFul = w.fulN ? (w.ful/w.fulN).toFixed(1) : '—';
-              return `<div class="wk-row">
-                <span>${fmtDate(w.start)} → ${fmtDate(w.end)}</span>
-                <span class="wk-meta">${w.n} fiche${w.n>1?'s':''}</span>
-                <span class="wk-meta">${w.hours.toFixed(1)}h · épan ${avgFul} · ${w.calls}c · BE ${w.wbPos}/${w.wbTot}</span>
-                <b>${w.ca.toFixed(0)}€</b>
-              </div>`;
-            }).join('')}
-          </div>` : ''}
         `;
       } else {
         entriesHTML = '<p style="font-family:var(--serif);font-style:italic;color:var(--ink-mute);padding:20px 0">Aucune fiche enregistrée.</p>';
@@ -1325,91 +1310,20 @@ body{
             </div>`;
           })()}
 
-          <!-- Détails secondaires — collapse par défaut -->
-          <details style="margin:14px 0 8px">
-            <summary style="cursor:pointer;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--ink-mute);padding:6px 0">▸ Inscription · CA total · Plate · Bien-être (cliquer pour ouvrir)</summary>
-            <div style="margin-top:12px">
-              <div class="info-row"><span>Inscrit(e)</span><span>${new Date(s.joined_at).toLocaleDateString('fr-FR')}</span></div>
-              <div class="info-row"><span>CA total</span><span>${totalCA.toFixed(2)}€</span></div>
-              ${renderCoachPlateHTML(todayEntry, plateHistory7)}
-            </div>
-          </details>
-
-          <!-- masqué : plate déjà dans details ci-dessus, on retire le rendu duplicate ci-dessous -->
-          ${''}
-
-          <h4 style="margin:24px 0 10px;font-family:var(--display);font-weight:900;font-size:1rem;color:var(--ink);border-top:1.5px dotted rgba(26,22,20,.12);padding-top:18px;display:flex;align-items:center;gap:8px">
-            <span style="opacity:.7">▸</span> Production · Performance
-          </h4>
-          <div class="agg-strip">
-            <div class="agg-tile"><b>${ca7.toFixed(0)}€</b><span>CA 7 jours</span></div>
-            <div class="agg-tile jade"><b>${ca30.toFixed(0)}€</b><span>CA 30 jours</span></div>
-            <div class="agg-tile plum"><b>${strk}</b><span>jours d'affilée</span></div>
-            <div class="agg-tile indigo"><b>${entries.length}</b><span>total fiches</span></div>
-          </div>
+          <!-- Demande user 2026-05-22 : ne garder QUE ce que l'élève saisit
+               lui-même (raw inputs). Tous les agrégats / vues calculées
+               (CA totaux, streak, % bien-être global, sparkline, week
+               summary) ont été retirés. Reste : mental du jour, notes
+               libres, et le tableau brut des fiches saisies. -->
 
           ${(() => {
-            // Compute new aggregates
-            const last7 = entries.filter(e=>{
-              const d=new Date(e.entry_date+'T00:00:00');
-              const cutoff=new Date();cutoff.setHours(0,0,0,0);cutoff.setDate(cutoff.getDate()-6);
-              return d>=cutoff;
-            });
-            const hours7 = last7.reduce((s,e)=>s+parseFloat(e.hours_worked||0),0);
-            const fulVals = last7.map(e=>parseInt(e.fulfillment||0)).filter(x=>x>0);
-            const fulAvg = fulVals.length ? (fulVals.reduce((s,x)=>s+x,0)/fulVals.length) : 0;
-            const wbPos7 = last7.reduce((s,e)=>s+wbPositiveCount(e.wellbeing_answers),0);
-            const wbTot7 = last7.reduce((s,e)=>s+wbTotal(e.wellbeing_answers),0);
-            return `<div class="agg-strip">
-              <div class="agg-tile"><b>${hours7.toFixed(1)}h</b><span>heures 7j</span></div>
-              <div class="agg-tile jade"><b>${fulAvg.toFixed(1)}</b><span>épan. moy. 7j</span></div>
-              <div class="agg-tile plum"><b>${wbPos7}/${wbTot7}</b><span>bien-être 7j</span></div>
-              <div class="agg-tile indigo"><b>${last7.length}</b><span>fiches 7j</span></div>
-            </div>`;
-          })()}
-
-          ${(() => {
-            // Aggregate wellbeing answers across all entries
-            const wbAgg = {};
-            entries.forEach(e=>{
-              const wb = e.wellbeing_answers||{};
-              Object.keys(wb).forEach(slug=>{
-                if(!wbAgg[slug]) wbAgg[slug]={yes:0,no:0};
-                wbAgg[slug][wb[slug]] = (wbAgg[slug][wb[slug]]||0) + 1;
-              });
-            });
-            const slugs = Object.keys(wbAgg);
-            if(!slugs.length) return '';
-            const cells = slugs.sort((a,b)=>{
-              const ta=wbAgg[a].yes+wbAgg[a].no, tb=wbAgg[b].yes+wbAgg[b].no;
-              return tb-ta;
-            }).map(slug=>{
-              const a=wbAgg[slug];
-              const total=a.yes+a.no;
-              const def = WB_POOL.find(q=>q.slug===slug);
-              const positive = def ? def.positive : 'yes';
-              const posCount = positive==='yes' ? a.yes : a.no;
-              const pct = total ? Math.round(posCount/total*100) : 0;
-              const cls = pct>=60 ? 'good' : pct<40 ? 'bad' : '';
-              const label = WB_LABELS[slug] || slug;
-              return `<div class="wb-cell ${cls}"><span>${label}</span><span class="wb-pct">${pct}%</span></div>`;
-            }).join('');
-            return `<div class="wb-panel"><h5>Bien-être · Vue d'ensemble (% positif)</h5><div class="wb-grid">${cells}</div></div>`;
-          })()}
-
-          ${(() => {
-            // Notes panel: show last 5 free_note entries with date
+            // Notes libres récentes (texte saisi par l'élève)
             const noted = entries.filter(e=>e.free_note && e.free_note.trim().length>0).slice(0,5);
             if(!noted.length) return '';
             return `<div class="notes-panel"><h5>Notes libres récentes</h5>` +
               noted.map(e=>`<div class="note-item"><span class="note-date">${fmtDate(e.entry_date)}</span>${(e.free_note||'').replace(/</g,'&lt;')}</div>`).join('') +
               `</div>`;
           })()}
-
-          <div class="spark-wrap">
-            <div class="spark-head"><h5>CA · 30 derniers jours</h5><em>${entries.length?fmtDate(entries[entries.length-1].entry_date):''} → aujourd'hui</em></div>
-            ${sparkSVG(entries)}
-          </div>
 
           ${entriesHTML}
         </div>
