@@ -1009,7 +1009,7 @@ body{
         return;
       }
 
-      list.innerHTML = data.kb.map((k: any) => {
+      list.innerHTML = data.kb.map((k) => {
         const cat = k.live_category || '';
         const date = k.created_at ? new Date(k.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : '';
         const pct = k.pertinence_score || 0;
@@ -1049,7 +1049,7 @@ body{
       list.querySelectorAll('.kb-toggle-public').forEach(el => {
         el.addEventListener('click', async (ev) => {
           ev.stopPropagation();
-          const id = (el as HTMLElement).dataset.kbId;
+          const id = (el).dataset.kbId;
           if(!id) return;
           const tok = getKBApiToken();
           try {
@@ -1066,7 +1066,7 @@ body{
       // Click entry → show full thread modal
       list.querySelectorAll('.kb-entry').forEach(el => {
         el.addEventListener('click', async () => {
-          const id = (el as HTMLElement).dataset.kbId;
+          const id = (el).dataset.kbId;
           if(!id) return;
           openKBThreadModal(id);
         });
@@ -1077,13 +1077,13 @@ body{
   }
 
   // ── KB Thread modal — affiche question + creusage + réponse ──────────
-  async function openKBThreadModal(kbId: string){
+  async function openKBThreadModal(kbId){
     const tok = getKBApiToken();
     if(!tok) return;
     const ov = document.getElementById('overlay');
     const modal = document.getElementById('modal');
-    ov!.hidden = false;
-    modal!.innerHTML = '<div class="modal__body" style="text-align:center;padding:40px;font-family:var(--serif);font-style:italic;color:var(--ink-mute)">Chargement...</div>';
+    ov.hidden = false;
+    modal.innerHTML = '<div class="modal__body" style="text-align:center;padding:40px;font-family:var(--serif);font-style:italic;color:var(--ink-mute)">Chargement...</div>';
 
     try {
       const r = await fetch('https://nbnbsljqtolzzuqnkyae.supabase.co/functions/v1/qa-handler/qa/coach/kb/' + kbId + '/thread', {
@@ -1100,7 +1100,7 @@ body{
       // Build thread HTML
       let threadHTML = '';
       if(thread.length > 0){
-        threadHTML = thread.map((m: any) => {
+        threadHTML = thread.map((m) => {
           const role = m.role === 'student' ? (student.first_name || 'Élève') : (m.role === 'ia' ? 'LIA' : m.role);
           const cls = m.role === 'student' ? 'qa-thread-msg' : 'qa-thread-msg';
           const roleStyle = m.role === 'ia'
@@ -1125,7 +1125,7 @@ body{
         </div>`;
       }
 
-      modal!.innerHTML = `
+      modal.innerHTML = `
         <div class="modal__head">
           <h3>${kb.question_summary ? kb.question_summary.slice(0,80) : 'Entrée KB'}</h3>
           <button class="close" id="kb-thread-close">✕</button>
@@ -1165,11 +1165,11 @@ body{
       `;
 
       // Close + toggle events
-      document.getElementById('kb-thread-close')!.addEventListener('click', () => { ov!.hidden = true; });
-      ov!.addEventListener('click', (ev) => { if(ev.target === ov) ov!.hidden = true; });
+      document.getElementById('kb-thread-close')!.addEventListener('click', () => { ov.hidden = true; });
+      ov.addEventListener('click', (ev) => { if(ev.target === ov) ov.hidden = true; });
 
       document.querySelector('.kb-toggle-public-inline')?.addEventListener('click', async (ev) => {
-        const btn = ev.currentTarget as HTMLElement;
+        const btn = ev.currentTarget;
         const id = btn.dataset.kbId;
         if(!id) return;
         try {
@@ -1186,7 +1186,7 @@ body{
       });
 
     } catch(e) {
-      modal!.innerHTML = '<div class="modal__body"><p style="padding:40px;text-align:center;color:var(--crit);font-family:var(--serif);font-style:italic">Erreur chargement du thread.</p><div style="text-align:center;padding:12px"><button class="close" style="font-family:var(--mono);font-size:10px;padding:8px 16px;cursor:pointer" onclick="document.getElementById(\'overlay\').hidden=true">Fermer</button></div></div>';
+      modal.innerHTML = '<div class="modal__body"><p style="padding:40px;text-align:center;color:var(--crit);font-family:var(--serif);font-style:italic">Erreur chargement du thread.</p><div style="text-align:center;padding:12px"><button class="close" style="font-family:var(--mono);font-size:10px;padding:8px 16px;cursor:pointer" onclick="document.getElementById(\'overlay\').hidden=true">Fermer</button></div></div>';
     }
   }
 
