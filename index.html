@@ -438,6 +438,30 @@ body{
     <div id="lives-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px"></div>
   </div>
 
+  <!-- KB HISTORY — Base de connaissance des réponses aux problématiques -->
+  <div class="prob-section" id="kb-section" style="border-color:var(--jade);box-shadow:4px 4px 0 rgba(29,138,111,.25)">
+    <h3 style="color:var(--jade)">📚 Base de connaissance <span class="badge" id="kb-count" style="background:var(--jade)">0</span></h3>
+    <p style="font-family:var(--serif);font-style:italic;color:var(--ink-soft);font-size:.88rem;margin-bottom:14px">
+      Toutes les réponses aux problématiques — chaque réponse crée une entrée dans la KB.
+      <span style="font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--jade);font-weight:600">Les futures questions similaires seront matchées automatiquement ✦</span>
+    </p>
+    <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+      <input type="text" id="kb-search" placeholder="Rechercher dans la KB..." style="flex:1;min-width:180px;padding:10px 14px;font-family:var(--mono);font-size:11px;background:rgba(255,252,245,.85);border:1.5px solid rgba(26,22,20,.18);border-radius:4px;outline:none">
+      <select id="kb-cat-filter" style="padding:10px 14px;font-family:var(--mono);font-size:11px;background:rgba(255,252,245,.85);border:1.5px solid rgba(26,22,20,.18);border-radius:4px;outline:none">
+        <option value="">Toutes catégories</option>
+        <option value="cold_calling">Cold Calling</option>
+        <option value="vente_nego">Vente & Négociation</option>
+        <option value="monde_b2b">Posture B2B</option>
+        <option value="smma">SMMA</option>
+        <option value="general">Général</option>
+        <option value="mindset">Mindset</option>
+      </select>
+      <button id="kb-refresh" style="padding:10px 16px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;background:var(--jade);color:var(--paper);border:1.5px solid var(--jade);border-radius:4px;cursor:pointer">↻</button>
+    </div>
+    <div id="kb-list" style="max-height:400px;overflow-y:auto"></div>
+    <div id="kb-pagination" style="display:flex;gap:10px;margin-top:12px;justify-content:center;align-items:center"></div>
+  </div>
+
   <!-- STUDENTS — vue condensée par défaut, focus mental -->
   <div class="students-section">
     <h3>
@@ -947,6 +971,83 @@ body{
     }
   }
 
+  // ── KB — Base de connaissance (load from qa-handler) ──────────────────
+  function getKBApiToken(){ return sessionStorage.getItem('dj_token') || sessionStorage.getItem('coach_token') || null; }
+  let _kbPage = 0;
+  const KB_PAGE_SIZE = 15;
+
+  async function loadKB(){
+    const section = document.getElementById('kb-section');
+    const list = document.getElementById('kb-list');
+    const count = document.getElementById('kb-count');
+    const pagination = document.getElementById('kb-pagination');
+    const search = (document.getElementById('kb-search')||{}).value || '';
+    const category = (document.getElementById('kb-cat-filter')||{}).value || '';
+
+    const tok = getKBApiToken();
+    if(!tok) return;
+
+    try {
+      const params = new URLSearchParams({
+        page: String(_kbPage),
+        limit: String(KB_PAGE_SIZE),
+      });
+      if(search) params.set('q', search);
+      if(category) params.set('category', category);
+
+      const r = await fetch('https://nbnbsljqtolzzuqnkyae.supabase.co/functions/v1/qa-handler/qa/coach/kb?' + params.toString(), {
+        headers: { 'Authorization': 'Bearer ' + tok }
+      });
+      const data = await r.json();
+      if(!data || !data.kb) return;
+
+      count.textContent = String(data.count || 0);
+
+      if(data.kb.length === 0){
+        list.innerHTML = '<div class="prob-empty" style="color:var(--ink-mute)">Aucune entrée dans la base de connaissance. Les réponses aux problématiques apparaîtront ici.</div>';
+        pagination.innerHTML = '';
+        return;
+      }
+
+      list.innerHTML = data.kb.map((k: any) => {
+        const cat = k.live_category || '';
+        const date = k.created_at ? new Date(k.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : '';
+        const pct = k.pertinence_score || 0;
+        const shareBadge = k.is_public
+          ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(29,138,111,.15);color:var(--jade);font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase;margin-left:6px">Public</span>'
+          : '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(110,100,90,.15);color:var(--ink-mute);font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase;margin-left:6px">Privé</span>';
+        const student = k.student_name ? `<span style="font-family:var(--mono);font-size:8px;letter-spacing:.08em;color:var(--ink-mute)">${k.student_name}</span>` : '';
+        return `<div class="prob-item" style="cursor:default">
+          <div class="prob-item__left">
+            <div class="prob-item__name" style="font-size:.9rem;color:var(--jade)">${k.question_summary ? k.question_summary.slice(0,60) + (k.question_summary.length>60?'…':'') : 'Sans titre'}</div>
+            <div class="prob-item__date">${date} ${student}</div>
+          </div>
+          <div class="prob-item__text" style="flex:2">
+            <div style="font-size:.82rem;color:var(--ink-mute);margin-bottom:4px;font-family:var(--mono)">${k.question ? k.question.slice(0,80) + (k.question.length>80?'…':'') : ''}</div>
+            <div style="font-size:.92rem;line-height:1.4">${k.answer ? k.answer.slice(0,150) + (k.answer.length>150?'…':'') : ''}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
+            <span style="display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(232,92,44,.12);color:var(--ember-deep);font-family:var(--mono);font-size:9px;font-weight:600">${pct}/100</span>
+            ${shareBadge}
+            ${cat ? `<span style="font-family:var(--mono);font-size:8px;letter-spacing:.06em;color:var(--indigo);text-transform:uppercase;font-weight:600">${cat.replace(/_/g,' ')}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
+      // Pagination
+      const totalPages = data.total_pages || 1;
+      pagination.innerHTML = `
+        <button id="kb-prev" class="btn btn--sm" style="${_kbPage<=0?'opacity:.4;pointer-events:none':''}" ${_kbPage<=0?'disabled':''}>←</button>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--ink-mute)">${_kbPage+1} / ${totalPages}</span>
+        <button id="kb-next" class="btn btn--sm" style="${_kbPage>=totalPages-1?'opacity:.4;pointer-events:none':''}" ${_kbPage>=totalPages-1?'disabled':''}>→</button>
+      `;
+      document.getElementById('kb-prev')?.addEventListener('click', () => { if(_kbPage>0){ _kbPage--; loadKB(); }});
+      document.getElementById('kb-next')?.addEventListener('click', () => { if(_kbPage < totalPages-1){ _kbPage++; loadKB(); }});
+    } catch(e){
+      list.innerHTML = '<div class="error-state">Erreur chargement KB</div>';
+    }
+  }
+
   async function load(){
     try {
       const [students, stats] = await Promise.all([
@@ -1115,6 +1216,8 @@ body{
 
       // ── Problématiques du jour — render section ──────────────
       renderProbSection(students);
+      // ── Base de connaissance — async ────────────────────────
+      loadKB().catch(e => console.warn('KB load failed:', e));
 
     } catch(e){
       console.error(e);
@@ -1134,7 +1237,15 @@ body{
         tg.textContent = on ? '− masquer prod' : '+ détail prod';
       });
     }
+    // KB search — debounce 400ms
+    const kbSearch = document.getElementById('kb-search');
+    const kbCat = document.getElementById('kb-cat-filter');
+    const kbRefresh = document.getElementById('kb-refresh');
+    if(kbSearch) kbSearch.addEventListener('input', debounce(() => { _kbPage = 0; loadKB(); }, 400));
+    if(kbCat) kbCat.addEventListener('change', () => { _kbPage = 0; loadKB(); });
+    if(kbRefresh) kbRefresh.addEventListener('click', () => { _kbPage = 0; loadKB(); });
   });
+  function debounce(fn, ms){ let t; return (...args)=>{ clearTimeout(t); t=setTimeout(()=>fn(...args), ms); } }
 
   // Wellbeing pool — same as student app (used for positive scoring)
   const WB_POOL = [
