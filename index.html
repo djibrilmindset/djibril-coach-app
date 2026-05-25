@@ -1013,11 +1013,12 @@ body{
         const cat = k.live_category || '';
         const date = k.created_at ? new Date(k.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : '';
         const pct = k.pertinence_score || 0;
-        const shareBadge = k.is_public
-          ? '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(29,138,111,.15);color:var(--jade);font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase;margin-left:6px">Public</span>'
-          : '<span style="display:inline-block;padding:2px 7px;border-radius:999px;background:rgba(110,100,90,.15);color:var(--ink-mute);font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase;margin-left:6px">Privé</span>';
+        const isPublic = k.is_public === true;
+        const shareBadge = isPublic
+          ? '<span class="kb-toggle-public" data-kb-id="'+k.id+'" style="display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(29,138,111,.15);color:var(--jade);font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase;cursor:pointer;border:1px solid var(--jade);margin-left:6px">Public ↕</span>'
+          : '<span class="kb-toggle-public" data-kb-id="'+k.id+'" style="display:inline-block;padding:2px 8px;border-radius:999px;background:rgba(110,100,90,.15);color:var(--ink-mute);font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase;cursor:pointer;border:1px solid transparent;margin-left:6px">Privé ↕</span>';
         const student = k.student_name ? `<span style="font-family:var(--mono);font-size:8px;letter-spacing:.08em;color:var(--ink-mute)">${k.student_name}</span>` : '';
-        return `<div class="prob-item" style="cursor:default">
+        return `<div class="prob-item kb-entry" data-kb-id="${k.id}" style="cursor:pointer">
           <div class="prob-item__left">
             <div class="prob-item__name" style="font-size:.9rem;color:var(--jade)">${k.question_summary ? k.question_summary.slice(0,60) + (k.question_summary.length>60?'…':'') : 'Sans titre'}</div>
             <div class="prob-item__date">${date} ${student}</div>
@@ -1043,8 +1044,149 @@ body{
       `;
       document.getElementById('kb-prev')?.addEventListener('click', () => { if(_kbPage>0){ _kbPage--; loadKB(); }});
       document.getElementById('kb-next')?.addEventListener('click', () => { if(_kbPage < totalPages-1){ _kbPage++; loadKB(); }});
+
+      // Toggle public/private
+      list.querySelectorAll('.kb-toggle-public').forEach(el => {
+        el.addEventListener('click', async (ev) => {
+          ev.stopPropagation();
+          const id = (el as HTMLElement).dataset.kbId;
+          if(!id) return;
+          const tok = getKBApiToken();
+          try {
+            const r = await fetch('https://nbnbsljqtolzzuqnkyae.supabase.co/functions/v1/qa-handler/qa/coach/kb/' + id + '/toggle-public', {
+              method: 'POST',
+              headers: { 'Authorization': 'Bearer ' + tok }
+            });
+            const j = await r.json();
+            if(j.ok) loadKB();
+          } catch(e) { console.warn('toggle fail', e); }
+        });
+      });
+
+      // Click entry → show full thread modal
+      list.querySelectorAll('.kb-entry').forEach(el => {
+        el.addEventListener('click', async () => {
+          const id = (el as HTMLElement).dataset.kbId;
+          if(!id) return;
+          openKBThreadModal(id);
+        });
+      });
     } catch(e){
       list.innerHTML = '<div class="error-state">Erreur chargement KB</div>';
+    }
+  }
+
+  // ── KB Thread modal — affiche question + creusage + réponse ──────────
+  async function openKBThreadModal(kbId: string){
+    const tok = getKBApiToken();
+    if(!tok) return;
+    const ov = document.getElementById('overlay');
+    const modal = document.getElementById('modal');
+    ov!.hidden = false;
+    modal!.innerHTML = '<div class="modal__body" style="text-align:center;padding:40px;font-family:var(--serif);font-style:italic;color:var(--ink-mute)">Chargement...</div>';
+
+    try {
+      const r = await fetch('https://nbnbsljqtolzzuqnkyae.supabase.co/functions/v1/qa-handler/qa/coach/kb/' + kbId + '/thread', {
+        headers: { 'Authorization': 'Bearer ' + tok }
+      });
+      const data = await r.json();
+      if(!data || !data.kb) throw new Error('no data');
+
+      const kb = data.kb;
+      const thread = data.thread || [];
+      const synthesis = data.synthesis || {};
+      const student = data.student || {};
+
+      // Build thread HTML
+      let threadHTML = '';
+      if(thread.length > 0){
+        threadHTML = thread.map((m: any) => {
+          const role = m.role === 'student' ? (student.first_name || 'Élève') : (m.role === 'ia' ? 'LIA' : m.role);
+          const cls = m.role === 'student' ? 'qa-thread-msg' : 'qa-thread-msg';
+          const roleStyle = m.role === 'ia'
+            ? 'color:var(--indigo);font-weight:700'
+            : 'color:var(--ember-deep);font-weight:700';
+          return `<div class="${cls}"><span class="role" style="${roleStyle}">${role}</span> ${m.text}</div>`;
+        }).join('');
+      }
+
+      // Synthesis blocks
+      let synthHTML = '';
+      if(synthesis.vraie_problematique){
+        synthHTML += `<div style="margin-top:14px;padding:12px 14px;background:rgba(74,60,140,.06);border-left:3px solid var(--indigo);border-radius:4px">
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--indigo);font-weight:600;margin-bottom:4px">✦ Vraie problématique</div>
+          <div style="font-family:var(--serif);font-style:italic;font-size:.95rem;line-height:1.5">${synthesis.vraie_problematique}</div>
+        </div>`;
+      }
+      if(synthesis.vrai_besoin){
+        synthHTML += `<div style="margin-top:8px;padding:12px 14px;background:rgba(29,138,111,.06);border-left:3px solid var(--jade);border-radius:4px">
+          <div style="font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--jade);font-weight:600;margin-bottom:4px">→ Vrai besoin</div>
+          <div style="font-family:var(--serif);font-style:italic;font-size:.95rem">${synthesis.vrai_besoin}</div>
+        </div>`;
+      }
+
+      modal!.innerHTML = `
+        <div class="modal__head">
+          <h3>${kb.question_summary ? kb.question_summary.slice(0,80) : 'Entrée KB'}</h3>
+          <button class="close" id="kb-thread-close">✕</button>
+        </div>
+        <div class="modal__body" style="max-height:70vh;overflow-y:auto">
+          <div style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(29,138,111,.15);color:var(--jade);font-family:var(--mono);font-size:9px;font-weight:600">
+              ${kb.is_public ? 'Public' : 'Privé'}
+            </span>
+            <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(232,92,44,.12);color:var(--ember-deep);font-family:var(--mono);font-size:9px;font-weight:600">
+              ${kb.pertinence_score || 0}/100
+            </span>
+            ${kb.live_category ? `<span style="font-family:var(--mono);font-size:9px;color:var(--indigo);text-transform:uppercase;font-weight:600">${kb.live_category.replace(/_/g,' ')}</span>` : ''}
+            ${student.first_name ? `<span style="font-family:var(--mono);font-size:9px;color:var(--ink-mute)">${student.first_name} ${student.full_name||''}</span>` : ''}
+            <span style="font-family:var(--mono);font-size:9px;color:var(--ink-mute)">${kb.created_at ? new Date(kb.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}) : ''}</span>
+          </div>
+
+          ${threadHTML ? `<div style="margin-bottom:16px">
+            <div style="font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-mute);font-weight:600;margin-bottom:8px">✦ Thread complet (creusage LIA)</div>
+            <div style="padding:14px 16px;background:rgba(243,236,223,.6);border-left:3px solid var(--indigo);border-radius:4px">
+              ${threadHTML}
+            </div>
+          </div>` : ''}
+
+          ${synthHTML}
+
+          <div style="margin-top:16px;padding:16px 18px;background:rgba(29,138,111,.07);border:2px solid var(--jade);border-radius:6px;box-shadow:3px 3px 0 rgba(29,138,111,.25)">
+            <div style="font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--jade);font-weight:700;margin-bottom:8px">✧ Réponse de Djibril</div>
+            <div style="font-family:var(--serif);font-size:1.02rem;line-height:1.55;white-space:pre-wrap">${kb.answer}</div>
+            <div style="margin-top:10px">
+              <button class="kb-toggle-public-inline" data-kb-id="${kb.id}" style="padding:6px 14px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;border-radius:999px;cursor:pointer;${kb.is_public ? 'background:var(--jade);color:var(--paper);border:1.5px solid var(--jade)' : 'background:transparent;color:var(--ink-mute);border:1.5px solid rgba(26,22,20,.2)'}">
+                ${kb.is_public ? '✓ Public — visible par les élèves' : 'Rendre public (visible par les élèves)'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Close + toggle events
+      document.getElementById('kb-thread-close')!.addEventListener('click', () => { ov!.hidden = true; });
+      ov!.addEventListener('click', (ev) => { if(ev.target === ov) ov!.hidden = true; });
+
+      document.querySelector('.kb-toggle-public-inline')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget as HTMLElement;
+        const id = btn.dataset.kbId;
+        if(!id) return;
+        try {
+          const resp = await fetch('https://nbnbsljqtolzzuqnkyae.supabase.co/functions/v1/qa-handler/qa/coach/kb/' + id + '/toggle-public', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + tok }
+          });
+          const j = await resp.json();
+          if(j.ok) {
+            loadKB();
+            openKBThreadModal(id);
+          }
+        } catch(e) { console.warn('toggle fail', e); }
+      });
+
+    } catch(e) {
+      modal!.innerHTML = '<div class="modal__body"><p style="padding:40px;text-align:center;color:var(--crit);font-family:var(--serif);font-style:italic">Erreur chargement du thread.</p><div style="text-align:center;padding:12px"><button class="close" style="font-family:var(--mono);font-size:10px;padding:8px 16px;cursor:pointer" onclick="document.getElementById(\'overlay\').hidden=true">Fermer</button></div></div>';
     }
   }
 
