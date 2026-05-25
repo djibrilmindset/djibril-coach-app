@@ -1165,7 +1165,7 @@ body{
       `;
 
       // Close + toggle events
-      document.getElementById('kb-thread-close')!.addEventListener('click', () => { ov.hidden = true; });
+      document.getElementById('kb-thread-close').addEventListener('click', () => { ov.hidden = true; });
       ov.addEventListener('click', (ev) => { if(ev.target === ov) ov.hidden = true; });
 
       document.querySelector('.kb-toggle-public-inline')?.addEventListener('click', async (ev) => {
