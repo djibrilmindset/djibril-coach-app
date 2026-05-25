@@ -1570,23 +1570,64 @@ body{
             </div>`;
           })()}
 
-          <!-- Demande user 2026-05-25 : catégories cliquables pour Notes libres / Historique -->
+          <!-- Demande user 2026-05-25 : catégories cliquables pour V5 / Historique -->
           ${(() => {
-            const noted = entries.filter(e=>e.free_note && e.free_note.trim().length>0).slice(0,5);
-            const hasNotes = noted.length > 0;
+            const v5entries = entries.filter(e=>{
+              const raw = e.free_note || '';
+              return raw.indexOf('__V5__') >= 0;
+            }).slice(0,10);
+            const hasV5 = v5entries.length > 0;
             const hasHistory = entries.length > 0;
-            const notesHTML = hasNotes ? noted.map(e=>`<div class="note-item"><span class="note-date">${fmtDate(e.entry_date)}</span>${(e.free_note||'').replace(/</g,'&lt;')}</div>`).join('') : '<p style="font-family:var(--serif);font-style:italic;color:var(--ink-mute);padding:14px 0">Aucune note libre.</p>';
+            // V5 complet — debug / données brutes
+            function renderV5(e){
+              const raw = e.free_note || '';
+              const midx = raw.indexOf('__V5__');
+              if(midx < 0) return '<em style="color:var(--ink-mute)">pas de V5</em>';
+              let v5 = null;
+              try { v5 = JSON.parse(raw.slice(midx + 6)); } catch(_){}
+              if(!v5) return '<em style="color:var(--crit)">V5 corrompu</em>';
+              const prob = v5.problem || '—';
+              const vc = v5.videos_cold || 0;
+              const vcl = v5.videos_closing || 0;
+              const q = v5.qualif || {};
+              const rv = v5.revelation || {};
+              const ch = v5.coach || {};
+              const coachStatus = ch.status === 'live_cold' ? '<span class="prob-status prob-status--live_cold">← Live cold</span>' :
+                                  ch.status === 'replied_live' ? '<span class="prob-status prob-status--replied_live">✔ Répondu + Live</span>' :
+                                  '<span style="color:var(--ink-mute)">en attente</span>';
+              const chReply = ch.reply ? ch.reply.slice(0,150) : '';
+              return `<div style="font-family:var(--mono);font-size:10px;line-height:1.55;letter-spacing:.02em;color:var(--ink-soft)">
+                <div style="display:grid;grid-template-columns:auto 1fr;gap:3px 10px">
+                  <span style="color:var(--ink-mute)">problème</span><span style="color:var(--ink);font-weight:600">${prob}</span>
+                  <span style="color:var(--ink-mute)">videos_cold</span><span>${vc}</span>
+                  <span style="color:var(--ink-mute)">videos_closing</span><span>${vcl}</span>
+                  <span style="color:var(--ink-mute)">qualif.weekly_calls</span><span>${q.weekly_calls||0}</span>
+                  <span style="color:var(--ink-mute)">qualif.weekly_ca</span><span>${q.weekly_ca||0}€</span>
+                  <span style="color:var(--ink-mute)">qualif.milestone</span><span>${q.milestone||'—'}</span>
+                  <span style="color:var(--ink-mute)">rev.title</span><span>${rv.title||'—'}</span>
+                  <span style="color:var(--ink-mute)">rev.acknowledged</span><span>${rv.acknowledged?'✅ oui':'❌ non'}</span>
+                  <span style="color:var(--ink-mute)">coach.status</span><span>${coachStatus}</span>
+                  ${chReply ? `<span style="color:var(--ink-mute)">coach.reply</span><span style="color:var(--indigo);font-style:italic">${chReply}${ch.reply.length>150?'…':''}</span>` : ''}
+                  ${ch.processed_at ? `<span style="color:var(--ink-mute)">processed_at</span><span>${new Date(ch.processed_at).toLocaleString('fr-FR')}</span>` : ''}
+                </div>
+              </div>`;
+            }
+            const v5html = v5entries.map(e => `<div class="note-item">
+              <span class="note-date">${fmtDate(e.entry_date)}</span>
+              ${renderV5(e)}
+            </div>`).join('') || '<p style="font-family:var(--serif);font-style:italic;color:var(--ink-mute);padding:14px 0">Aucune donnée V5.</p>';
+
             let cats = '';
             let panels = '';
-            if(hasNotes){
-              cats += `<button class="cat-btn is-on" data-cat="notes">📝 Notes libres <span class="cat-count">${noted.length}</span></button>`;
-              panels += `<div class="cat-panel is-on" data-cat="notes"><div class="notes-panel" style="margin:0">${notesHTML}</div></div>`;
+            if(hasV5){
+              cats += `<button class="cat-btn is-on" data-cat="v5">🔬 V5 complet <span class="cat-count">${v5entries.length}</span></button>`;
+              panels += `<div class="cat-panel is-on" data-cat="v5"><div class="notes-panel" style="margin:0">${v5html}</div></div>`;
             }
             if(hasHistory){
               cats += `<button class="cat-btn" data-cat="history">📋 Historique des fiches <span class="cat-count">${entries.length}</span></button>`;
               panels += `<div class="cat-panel" data-cat="history">${entriesHTML}</div>`;
             }
-            if(!hasNotes && !hasHistory) return '';
+            if(!hasV5 && !hasHistory) return '';
             return `<div class="cat-btn-row">${cats}</div>\n          ${panels}`;
           })()}
         </div>
