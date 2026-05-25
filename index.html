@@ -1570,7 +1570,7 @@ body{
             </div>`;
           })()}
 
-          <!-- Demande user 2026-05-25 : catégories cliquables pour V5 / Historique -->
+          <!-- Demande user 2026-05-25 : catégories cliquables pour Problème du jour / Historique -->
           ${(() => {
             const v5entries = entries.filter(e=>{
               const raw = e.free_note || '';
@@ -1620,7 +1620,7 @@ body{
             let cats = '';
             let panels = '';
             if(hasV5){
-              cats += `<button class="cat-btn is-on" data-cat="v5">🔬 V5 complet <span class="cat-count">${v5entries.length}</span></button>`;
+              cats += `<button class="cat-btn is-on" data-cat="v5">💬 Problème du jour <span class="cat-count">${v5entries.length}</span></button>`;
               panels += `<div class="cat-panel is-on" data-cat="v5"><div class="notes-panel" style="margin:0">${v5html}</div></div>`;
             }
             if(hasHistory){
