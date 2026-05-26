@@ -350,6 +350,8 @@ body{
 .btn-prob-live:hover{background:var(--jade);color:var(--paper)}
 .btn-prob-reply{background:rgba(74,60,140,.12);border-color:var(--indigo);color:var(--indigo)}
 .btn-prob-reply:hover{background:var(--indigo);color:var(--paper)}
+.btn-prob-del{background:transparent;border-color:rgba(199,62,58,.3);color:var(--crit);font-size:13px;padding:4px 8px;margin-left:auto}
+.btn-prob-del:hover{background:rgba(199,62,58,.12);border-color:var(--crit)}
 .mic-wrap{position:relative}
 .mic-wrap textarea{padding-right:48px!important}
 .mic-btn{position:absolute;top:6px;right:6px;width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(26,22,20,.18);background:rgba(255,252,245,.95);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--ink-soft);transition:all .15s;padding:0;z-index:3;user-select:none;-webkit-user-select:none;touch-action:none}
@@ -721,7 +723,8 @@ body{
         <div class="prob-item__actions">
           ${status === 'pending'
             ? `<button class="btn-prob-live" data-action="live">Laisser pour le live</button>
-               <button class="btn-prob-reply" data-action="reply">Répondre</button>`
+               <button class="btn-prob-reply" data-action="reply">Répondre</button>
+               <button class="btn-prob-del" data-action="delete" title="Supprimer">🗑</button>`
             : `<span class="prob-status prob-status--${status}">${statusLabel}</span>`
           }
         </div>
@@ -777,6 +780,25 @@ body{
         } else {
           openProbReplyModal(sid, date, name, problem);
         }
+      });
+    });
+    // Delete button
+    list.querySelectorAll('[data-action="delete"]').forEach(btn => {
+      btn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const item = btn.closest('.prob-item');
+        const qaId = item.dataset.qaId;
+        const source = item.dataset.source;
+        const prob = (item.querySelector('.prob-item__text')||{}).textContent||'cette question';
+        if(!confirm(`Supprimer définitivement "${prob.slice(0,60)}…" ?`)) return;
+        if(source === 'qa' && qaId){
+          await qaCallCoach('POST', '/qa/coach/delete/'+qaId, {});
+        }
+        // Also update daily entry if exists
+        const sid = item.dataset.sid;
+        const date = item.dataset.date;
+        if(sid && date) processProbAction(sid, date, 'closed', '').catch(() => {});
+        load();
       });
     });
   }
