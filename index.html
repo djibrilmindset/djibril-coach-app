@@ -348,6 +348,8 @@ body{
 .prob-item__actions button{padding:6px 12px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;border-radius:999px;cursor:pointer;transition:all .12s;border:1.5px solid}
 .btn-prob-live{background:rgba(29,138,111,.12);border-color:var(--jade);color:var(--jade)}
 .btn-prob-live:hover{background:var(--jade);color:var(--paper)}
+.btn-prob-tts{background:rgba(107,58,79,.12);border-color:var(--plum);color:var(--plum);font-size:14px;padding:6px 10px}
+.btn-prob-tts:hover{background:var(--plum);color:var(--paper);border-color:var(--plum)}
 .btn-prob-reply{background:rgba(74,60,140,.12);border-color:var(--indigo);color:var(--indigo)}
 .btn-prob-reply:hover{background:var(--indigo);color:var(--paper)}
 .prob-item .prob-status{padding:3px 8px;border-radius:999px;font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase}
@@ -461,6 +463,9 @@ body{
     <div id="kb-list" style="max-height:400px;overflow-y:auto"></div>
     <div id="kb-pagination" style="display:flex;gap:10px;margin-top:12px;justify-content:center;align-items:center"></div>
   </div>
+
+  <!-- KB PENDING — Mindset entries awaiting Djibril approval -->
+  <div class="prob-section" id="kb-pending" style="display:none;border-color:var(--plum);box-shadow:4px 4px 0 rgba(107,58,79,.25);margin-bottom:32px"></div>
 
   <!-- STUDENTS — vue condensée par défaut, focus mental -->
   <div class="students-section">
@@ -699,7 +704,8 @@ body{
         <div class="prob-item__text">${p.problem}</div>
         <div class="prob-item__actions">
           ${status === 'pending'
-            ? `<button class="btn-prob-live" data-action="live">Live cold</button>
+            ? `<button class="btn-prob-tts" data-action="tts" title="Écouter la synthèse vocale">🎧</button>
+               <button class="btn-prob-live" data-action="live">Live cold</button>
                <button class="btn-prob-reply" data-action="reply">Répondre + Live</button>`
             : `<span class="prob-status prob-status--${status}">${statusLabel}</span>`
           }
@@ -726,6 +732,19 @@ body{
           await processProbAction(sid, date, 'live_cold', '');
         }
         load()
+      });
+    });
+    // TTS — synthèse vocale des problématiques
+    list.querySelectorAll('[data-action="tts"]').forEach(btn => {
+      btn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        const item = btn.closest('.prob-item');
+        const sid = item.dataset.sid;
+        const qaId = item.dataset.qaId;
+        const source = item.dataset.source;
+        const problem = item.querySelector('.prob-item__text').textContent;
+        const name = item.querySelector('.prob-item__name').textContent;
+        playTTSSynthesis(sid, name, problem, source, qaId);
       });
     });
     list.querySelectorAll('[data-action="reply"]').forEach(btn => {
@@ -851,6 +870,76 @@ body{
       ov.hidden = true;
       load();
     });
+  }
+
+  // ── TTS — Synthèse vocale via Web Speech API (gratuit, navigateur) ─────
+  function playTTSSynthesis(sid, studentName, problem, source, qaId){
+    if(!window.speechSynthesis){ alert('Synthèse vocale non disponible sur ce navigateur.'); return; }
+    // Si on a un qaId, on peut essayer d'avoir la synthèse enrichie via l'API
+    if(source === 'qa' && qaId){
+      fetch(QA_API + '/qa/tts-synthesis/' + qaId, {
+        headers: { 'x-djibril-key': QA_COACH_KEY }
+      }).then(r=>r.json()).then(data => {
+        if(data.tts_text) speakText(data.tts_text);
+        else speakText(`Question de ${studentName}: ${problem}`);
+      }).catch(() => speakText(`Question de ${studentName}: ${problem}`));
+    } else {
+      speakText(`Question de ${studentName}: ${problem}`);
+    }
+  }
+  function speakText(text){
+    window.speechSynthesis.cancel(); // stop any current speech
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'fr-FR';
+    u.rate = 1.0;
+    u.pitch = 1.0;
+    window.speechSynthesis.speak(u);
+  }
+
+  // ── MODÉRATION KB — Mindset pending entries (Djibril only) ──────────────
+  function renderKBPending(){
+    const area = document.getElementById('kb-pending');
+    if(!area) return;
+    fetch(QA_API + '/qa/kb/pending', {
+      headers: { 'x-djibril-key': QA_COACH_KEY }
+    }).then(r=>r.json()).then(data => {
+      const entries = data.entries || [];
+      if(!entries.length){
+        area.style.display = 'none';
+        return;
+      }
+      area.style.display = 'block';
+      area.innerHTML = `
+        <h3 style="color:var(--plum);margin-bottom:10px;font-family:var(--display);font-weight:900;font-size:1.05rem">🧠 Approbation Mindset (${entries.length})</h3>
+        <p style="font-family:var(--serif);font-style:italic;color:var(--ink-soft);font-size:.88rem;margin-bottom:12px">Réponses Mindset en attente de ton approbation avant d'être publiées dans la KB.</p>
+        ${entries.map(e => `
+          <div class="kb-pending-item" style="padding:14px 16px;margin-bottom:10px;background:rgba(107,58,79,.06);border-left:3px solid var(--plum);border-radius:4px">
+            <div style="display:flex;justify-content:space-between;align-items:start;gap:10px;flex-wrap:wrap">
+              <div style="flex:1;min-width:0">
+                <div style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--plum);text-transform:uppercase;font-weight:600;margin-bottom:4px">${e.source_intervenant || 'Admin'} · ${e.live_category||'?'}</div>
+                <div style="font-family:var(--serif);font-style:italic;font-size:.95rem;margin-bottom:6px">${(e.question_summary || e.question || '').slice(0,150)}</div>
+                <div style="font-family:var(--serif);font-size:.9rem;color:var(--ink-soft);white-space:pre-wrap">${(e.answer||'').slice(0,200)}${(e.answer||'').length>200?'…':''}</div>
+                <div style="font-family:var(--mono);font-size:8px;color:var(--ink-mute);margin-top:4px">${e.source_student_first_name||'?'} · ${e.created_at ? new Date(e.created_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}) : ''}</div>
+              </div>
+              <button class="btn-approve-kb" data-kb-id="${e.id}" style="padding:8px 16px;background:var(--jade);color:var(--paper);border:1.5px solid var(--jade);border-radius:999px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0">✅ Approuver</button>
+            </div>
+          </div>
+        `).join('')}`;
+      area.querySelectorAll('.btn-approve-kb').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const kbId = btn.dataset.kbId;
+          btn.textContent = '...';
+          btn.disabled = true;
+          const r = await fetch(QA_API + '/qa/kb/approve/' + kbId, {
+            method: 'POST',
+            headers: { 'x-djibril-key': QA_COACH_KEY }
+          });
+          const j = await r.json();
+          if(j.success) { renderKBPending(); loadKB(); }
+          else alert('Erreur: ' + (j.error||'?'));
+        });
+      });
+    }).catch(() => { area.style.display = 'none'; });
   }
 
   // ── Student form (add / edit)  // ── Student form (add / edit) ──────────────────────────
@@ -1374,6 +1463,8 @@ body{
       renderProbSection(students);
       // ── Base de connaissance — async ────────────────────────
       loadKB().catch(e => console.warn('KB load failed:', e));
+      // ── Approbation Mindset — async ───────────────────────────
+      renderKBPending();
 
     } catch(e){
       console.error(e);
