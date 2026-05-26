@@ -875,12 +875,9 @@ body{
   // ── TTS — Synthèse vocale via Web Speech API (gratuit, navigateur) ─────
   function playTTSSynthesis(sid, studentName, problem, source, qaId){
     if(!window.speechSynthesis){ alert('Synthèse vocale non disponible sur ce navigateur.'); return; }
-    // Si on a un qaId, on peut essayer d'avoir la synthèse enrichie via l'API
     if(source === 'qa' && qaId){
-      fetch(QA_API + '/qa/tts-synthesis/' + qaId, {
-        headers: { 'x-djibril-key': QA_COACH_KEY }
-      }).then(r=>r.json()).then(data => {
-        if(data.tts_text) speakText(data.tts_text);
+      qaCallCoach('GET', '/qa/tts-synthesis/' + qaId, null).then(data => {
+        if(data && data.tts_text) speakText(data.tts_text);
         else speakText(`Question de ${studentName}: ${problem}`);
       }).catch(() => speakText(`Question de ${studentName}: ${problem}`));
     } else {
@@ -888,7 +885,7 @@ body{
     }
   }
   function speakText(text){
-    window.speechSynthesis.cancel(); // stop any current speech
+    window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'fr-FR';
     u.rate = 1.0;
@@ -900,9 +897,7 @@ body{
   function renderKBPending(){
     const area = document.getElementById('kb-pending');
     if(!area) return;
-    fetch(QA_API + '/qa/kb/pending', {
-      headers: { 'x-djibril-key': QA_COACH_KEY }
-    }).then(r=>r.json()).then(data => {
+    qaCallCoach('GET', '/qa/kb/pending', null).then(data => {
       const entries = data.entries || [];
       if(!entries.length){
         area.style.display = 'none';
@@ -930,13 +925,9 @@ body{
           const kbId = btn.dataset.kbId;
           btn.textContent = '...';
           btn.disabled = true;
-          const r = await fetch(QA_API + '/qa/kb/approve/' + kbId, {
-            method: 'POST',
-            headers: { 'x-djibril-key': QA_COACH_KEY }
-          });
-          const j = await r.json();
-          if(j.success) { renderKBPending(); loadKB(); }
-          else alert('Erreur: ' + (j.error||'?'));
+          const j = await qaCallCoach('POST', '/qa/kb/approve/' + kbId, {});
+          if(j && j.success) { renderKBPending(); loadKB(); }
+          else alert('Erreur: ' + ((j&&j.error)||'?'));
         });
       });
     }).catch(() => { area.style.display = 'none'; });
