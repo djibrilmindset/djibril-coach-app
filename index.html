@@ -754,6 +754,8 @@ body{
         if(!confirm(msg)) return;
         if(source === 'qa' && qaId){
           await qaCallCoach('POST', '/qa/coach/tag/'+qaId, { tag: 'live_cold' });
+          // Also update the daily entry if it exists (so it doesn't reappear on refresh)
+          if(sid && date) processProbAction(sid, date, 'live_cold', '').catch(() => {});
         } else {
           await processProbAction(sid, date, 'live_cold', '');
         }
