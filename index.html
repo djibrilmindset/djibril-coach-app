@@ -348,8 +348,6 @@ body{
 .prob-item__actions button{padding:6px 12px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;border-radius:999px;cursor:pointer;transition:all .12s;border:1.5px solid}
 .btn-prob-live{background:rgba(29,138,111,.12);border-color:var(--jade);color:var(--jade)}
 .btn-prob-live:hover{background:var(--jade);color:var(--paper)}
-.btn-prob-tts{background:rgba(107,58,79,.12);border-color:var(--plum);color:var(--plum);font-size:14px;padding:6px 10px}
-.btn-prob-tts:hover{background:var(--plum);color:var(--paper);border-color:var(--plum)}
 .btn-prob-reply{background:rgba(74,60,140,.12);border-color:var(--indigo);color:var(--indigo)}
 .btn-prob-reply:hover{background:var(--indigo);color:var(--paper)}
 .prob-item .prob-status{padding:3px 8px;border-radius:999px;font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase}
@@ -704,9 +702,8 @@ body{
         <div class="prob-item__text">${p.problem}</div>
         <div class="prob-item__actions">
           ${status === 'pending'
-            ? `<button class="btn-prob-tts" data-action="tts" title="Écouter la synthèse vocale">🎧</button>
-               <button class="btn-prob-live" data-action="live">Live cold</button>
-               <button class="btn-prob-reply" data-action="reply">Répondre + Live</button>`
+            ? `<button class="btn-prob-live" data-action="live">Au live</button>
+               <button class="btn-prob-reply" data-action="reply">Répondre</button>`
             : `<span class="prob-status prob-status--${status}">${statusLabel}</span>`
           }
         </div>
@@ -732,19 +729,6 @@ body{
           await processProbAction(sid, date, 'live_cold', '');
         }
         load()
-      });
-    });
-    // TTS — synthèse vocale des problématiques
-    list.querySelectorAll('[data-action="tts"]').forEach(btn => {
-      btn.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        const item = btn.closest('.prob-item');
-        const sid = item.dataset.sid;
-        const qaId = item.dataset.qaId;
-        const source = item.dataset.source;
-        const problem = item.querySelector('.prob-item__text').textContent;
-        const name = item.querySelector('.prob-item__name').textContent;
-        playTTSSynthesis(sid, name, problem, source, qaId);
       });
     });
     list.querySelectorAll('[data-action="reply"]').forEach(btn => {
@@ -819,7 +803,10 @@ body{
           ${problem}
         </div>
         <p style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-mute);text-transform:uppercase;font-weight:600;margin-bottom:6px">Ta réponse (sera aussi laissée pour le live) :</p>
-        <textarea id="prob-reply-text" placeholder="Écris ta réponse... structure, conseil, déblocage..."></textarea>
+        <div style="display:flex;gap:6px;align-items:start">
+          <textarea id="prob-reply-text" placeholder="Écris ta réponse... ou clique sur 🎤 pour dicter" style="flex:1"></textarea>
+          <button id="prob-reply-dictate" class="btn-dictate" title="Dicter ta réponse" style="padding:10px 14px;font-size:18px;background:rgba(232,93,44,.1);border:1.5px solid var(--ember);border-radius:4px;cursor:pointer;min-width:44px">🎤</button>
+        </div>
         <div class="prob-reply-actions">
           <button class="btn-cancel" id="cancelProbReply">Annuler</button>
           <button class="btn-confirm" id="confirmProbReply">Envoyer + laisser pour live ✦</button>
@@ -835,6 +822,38 @@ body{
       ov.hidden = true;
       load();
     });
+    // Dictée vocale
+    const dictateBtn = document.getElementById('prob-reply-dictate');
+    if(dictateBtn && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recognizer = new SR();
+      recognizer.lang = 'fr-FR';
+      recognizer.continuous = false;
+      recognizer.interimResults = false;
+      dictateBtn.addEventListener('click', () => {
+        dictateBtn.style.background = 'var(--ember-deep)';
+        dictateBtn.style.color = 'var(--paper)';
+        dictateBtn.textContent = '🔴';
+        recognizer.start();
+      });
+      recognizer.onresult = (ev) => {
+        const text = ev.results[0][0].transcript;
+        const ta = document.getElementById('prob-reply-text');
+        ta.value = ta.value ? ta.value + ' ' + text : text;
+        ta.focus();
+        dictateBtn.style.background = 'rgba(232,93,44,.1)';
+        dictateBtn.style.color = 'var(--ink)';
+        dictateBtn.textContent = '🎤';
+      };
+      recognizer.onerror = () => {
+        dictateBtn.style.background = 'rgba(232,93,44,.1)';
+        dictateBtn.style.color = 'var(--ink)';
+        dictateBtn.textContent = '🎤';
+      };
+    } else if(dictateBtn) {
+      dictateBtn.style.opacity = '0.3';
+      dictateBtn.title = 'Dictée non disponible sur ce navigateur';
+    }
   }
 
   function openProbReplyModalQA(studentId, date, studentName, problem, qaId){
@@ -851,11 +870,14 @@ body{
           <div style="font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--indigo);text-transform:uppercase;font-weight:600;margin-bottom:4px">Problématique creusée par LIA :</div>
           ${problem}
         </div>
-        <p style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-mute);text-transform:uppercase;font-weight:600;margin-bottom:6px">Ta réponse (marquée "Répondu + Live"):</p>
-        <textarea id="qa-prob-reply-text" placeholder="Écris ta réponse... structure, conseil, déblocage..."></textarea>
+        <p style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-mute);text-transform:uppercase;font-weight:600;margin-bottom:6px">Ta réponse (marquée "Répondu"):</p>
+        <div style="display:flex;gap:6px;align-items:start">
+          <textarea id="qa-prob-reply-text" placeholder="Écris ta réponse... ou clique sur 🎤 pour dicter" style="flex:1"></textarea>
+          <button id="qa-prob-dictate" class="btn-dictate" title="Dicter ta réponse" style="padding:10px 14px;font-size:18px;background:rgba(232,93,44,.1);border:1.5px solid var(--ember);border-radius:4px;cursor:pointer;min-width:44px">🎤</button>
+        </div>
         <div class="prob-reply-actions">
           <button class="btn-cancel" id="cancelQAProb">Annuler</button>
-          <button class="btn-confirm" id="confirmQAProb">Envoyer la réponse + laisser pour live ✦</button>
+          <button class="btn-confirm" id="confirmQAProb">Envoyer la réponse ✦</button>
         </div>
       </div>
     `;
@@ -870,27 +892,38 @@ body{
       ov.hidden = true;
       load();
     });
-  }
-
-  // ── TTS — Synthèse vocale via Web Speech API (gratuit, navigateur) ─────
-  function playTTSSynthesis(sid, studentName, problem, source, qaId){
-    if(!window.speechSynthesis){ alert('Synthèse vocale non disponible sur ce navigateur.'); return; }
-    if(source === 'qa' && qaId){
-      qaCallCoach('GET', '/qa/tts-synthesis/' + qaId, null).then(data => {
-        if(data && data.tts_text) speakText(data.tts_text);
-        else speakText(`Question de ${studentName}: ${problem}`);
-      }).catch(() => speakText(`Question de ${studentName}: ${problem}`));
-    } else {
-      speakText(`Question de ${studentName}: ${problem}`);
+    // Dictée vocale QA
+    const qaDictateBtn = document.getElementById('qa-prob-dictate');
+    if(qaDictateBtn && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recog = new SR();
+      recog.lang = 'fr-FR';
+      recog.continuous = false;
+      recog.interimResults = false;
+      qaDictateBtn.addEventListener('click', () => {
+        qaDictateBtn.style.background = 'var(--ember-deep)';
+        qaDictateBtn.style.color = 'var(--paper)';
+        qaDictateBtn.textContent = '🔴';
+        recog.start();
+      });
+      recog.onresult = (ev) => {
+        const text = ev.results[0][0].transcript;
+        const ta = document.getElementById('qa-prob-reply-text');
+        ta.value = ta.value ? ta.value + ' ' + text : text;
+        ta.focus();
+        qaDictateBtn.style.background = 'rgba(232,93,44,.1)';
+        qaDictateBtn.style.color = 'var(--ink)';
+        qaDictateBtn.textContent = '🎤';
+      };
+      recog.onerror = () => {
+        qaDictateBtn.style.background = 'rgba(232,93,44,.1)';
+        qaDictateBtn.style.color = 'var(--ink)';
+        qaDictateBtn.textContent = '🎤';
+      };
+    } else if(qaDictateBtn) {
+      qaDictateBtn.style.opacity = '0.3';
+      qaDictateBtn.title = 'Dictée non disponible sur ce navigateur';
     }
-  }
-  function speakText(text){
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'fr-FR';
-    u.rate = 1.0;
-    u.pitch = 1.0;
-    window.speechSynthesis.speak(u);
   }
 
   // ── MODÉRATION KB — Mindset pending entries (Djibril only) ──────────────
