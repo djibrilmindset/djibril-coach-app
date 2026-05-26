@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>Live Admin · Djibril</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Playfair+Display:wght@400;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3ecdf;--ink:#1a1614;--ink-soft:#3a322c;--ink-mute:#6e645a;--ember:#e85d2c;--jade:#1d8a6f;--indigo:#4a3c8c;--plum:#6b3a4f;--serif:'Instrument Serif',Georgia,serif;--display:'Playfair Display',Georgia,serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--serif);background:var(--paper);color:var(--ink);min-height:100vh}
+.shell{max-width:700px;margin:0 auto;padding:24px 20px 80px}
+.topbar{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1.5px solid rgba(26,22,20,.15);margin-bottom:20px;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+.badge-live{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;background:var(--ink);color:var(--paper);border-radius:999px;font-family:var(--display);font-weight:800;font-size:9px;letter-spacing:.16em;text-transform:uppercase}
+h1{font-family:var(--serif);font-style:italic;font-weight:400;font-size:clamp(1.4rem,4vw,2rem);margin-bottom:4px;line-height:1.1}
+h1 .accent{font-family:var(--display);font-style:normal;font-weight:900;color:var(--indigo)}
+.lede{font-family:var(--serif);font-style:italic;color:var(--ink-soft);font-size:.9rem;margin-bottom:20px}
+.live-info{padding:12px 16px;background:rgba(74,60,140,.08);border:1.5px solid var(--indigo);border-radius:5px;margin-bottom:20px;font-size:.95rem}
+.live-info b{font-family:var(--display);font-weight:900}
+.card{padding:14px 16px;margin-bottom:10px;background:rgba(255,252,245,.88);border:1.5px solid rgba(26,22,20,.15);border-radius:5px;box-shadow:3px 3px 0 rgba(0,0,0,.06)}
+.card .student{font-family:var(--display);font-weight:900;font-size:1rem;margin-bottom:2px}
+.card .date{font-family:var(--mono);font-size:8px;letter-spacing:.1em;color:var(--ink-mute);text-transform:uppercase}
+.card .prob{font-family:var(--serif);font-style:italic;font-size:.92rem;line-height:1.5;margin:8px 0;padding:10px 12px;background:rgba(232,93,44,.06);border-left:3px solid var(--ember);border-radius:3px}
+.card .synth{font-size:.85rem;color:var(--ink-soft);margin-bottom:8px}
+.card .synth span{font-family:var(--mono);font-size:8px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--indigo)}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.card-actions button{padding:7px 14px;font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;border-radius:999px;cursor:pointer;border:1.5px solid;transition:all .12s}
+.btn-live{background:rgba(29,138,111,.12);border-color:var(--jade);color:var(--jade)}
+.btn-live:hover{background:var(--jade);color:var(--paper)}
+.btn-reply{background:rgba(74,60,140,.12);border-color:var(--indigo);color:var(--indigo)}
+.btn-reply:hover{background:var(--indigo);color:var(--paper)}
+.empty{text-align:center;padding:40px 20px;color:var(--ink-mute);font-family:var(--serif);font-style:italic;font-size:1rem}
+.error{padding:20px;color:var(--ember-deep);font-family:var(--mono);font-size:11px;text-align:center}
+/* Reply modal */
+.overlay{position:fixed;inset:0;background:rgba(26,22,20,.6);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+.overlay[hidden]{display:none}
+.modal{background:var(--paper);max-width:520px;width:100%;max-height:80vh;overflow-y:auto;padding:24px;border:2px solid var(--ink);box-shadow:8px 8px 0 rgba(26,22,20,.2)}
+.modal h3{font-family:var(--display);font-weight:900;font-size:1.1rem;margin-bottom:12px}
+.modal textarea{width:100%;min-height:120px;padding:12px;font-family:var(--serif);font-size:.95rem;line-height:1.5;background:rgba(255,252,245,.85);border:1.5px solid rgba(26,22,20,.18);border-radius:4px;outline:none;resize:vertical}
+.modal textarea:focus{border-color:var(--ember)}
+.modal-actions{display:flex;gap:10px;margin-top:14px;justify-content:flex-end}
+.modal-actions button{padding:8px 18px;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;border-radius:999px;cursor:pointer;border:1.5px solid}
+.btn-cancel{background:transparent;border-color:rgba(26,22,20,.2);color:var(--ink-soft)}
+.btn-confirm{background:var(--indigo);border-color:var(--indigo);color:var(--paper)}
+/* Handled section */
+.handled-section{margin-top:32px;padding-top:20px;border-top:2px dashed rgba(26,22,20,.12)}
+.handled-section h3{font-family:var(--display);font-weight:900;font-size:.95rem;color:var(--ink-mute);margin-bottom:10px}
+.handled-item{opacity:.7;padding:10px 14px;margin-bottom:6px;background:rgba(255,252,245,.7);border-left:3px solid var(--jade);border-radius:3px;font-size:.85rem}
+.handled-item .status{font-family:var(--mono);font-size:8px;letter-spacing:.08em;font-weight:600;text-transform:uppercase}
+.handled-item .status.done{color:var(--jade)}.handled-item .status.live{color:var(--indigo)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="brand">DJIBRIL · TRACKING</div>
+    <span class="badge-live" id="live-badge">● LIVE</span>
+    <a href="https://djibrilmindset.github.io/djibril-coach-app/" style="margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--ink-soft);text-decoration:none;border-bottom:1px dotted">← Coach</a>
+  </div>
+  <h1>Dashboard <span class="accent" id="intervenant-name">—</span></h1>
+  <p class="lede" id="live-schedule">Questions de ta catégorie · mets à jour en cliquant ↻</p>
+
+  <div class="live-info" id="live-info">
+    🎙️ Live <b id="live-day">—</b> · <b id="live-schedule-detail">—</b>
+    <button id="refresh-btn" style="margin-left:12px;padding:4px 10px;font-family:var(--mono);font-size:8px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;background:var(--ink);color:var(--paper);border:none;border-radius:999px;cursor:pointer">↻</button>
+  </div>
+
+  <div id="questions-area"></div>
+
+  <div class="handled-section" id="handled-area" style="display:none">
+    <h3>✅ Questions traitées</h3>
+    <div id="handled-list"></div>
+  </div>
+</div>
+
+<!-- Reply Modal -->
+<div class="overlay" id="overlay" hidden>
+  <div class="modal">
+    <h3>Répondre à <span id="reply-name"></span></h3>
+    <div style="margin-bottom:12px;padding:10px 12px;background:rgba(232,93,44,.06);border-left:3px solid var(--ember);border-radius:3px;font-family:var(--serif);font-style:italic;font-size:.9rem;line-height:1.4" id="reply-problem"></div>
+    <textarea id="reply-text" placeholder="Écris ta réponse..."></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" id="reply-cancel">Annuler</button>
+      <button class="btn-confirm" id="reply-confirm">Envoyer la réponse ✦</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(async () => {
+  const QA_API = 'https://nbnbsljqtolzzuqnkyae.supabase.co/functions/v1/qa-handler';
+  const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ibmJzbGpxdG9senp1cW5reWFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjgzODk2MDYsImV4cCI6MjA4Mzk2NTYwNn0.0Io_TLbntyxYeUUcv_krbcl4txHp6wSwdMy_BzORmV4';
+
+  const params = new URLSearchParams(location.search);
+  let token = params.get('token');
+  if(!token) {
+    // Try from hash
+    const h = location.hash.replace('#','');
+    if(h) token = h;
+  }
+  if(!token) {
+    document.getElementById('questions-area').innerHTML = '<div class="error">🔑 Token manquant. Ajoute ?token=TON_TOKEN_SECRET à l\'URL.</div>';
+    return;
+  }
+
+  let currentQId = null;
+  let currentStudent = null;
+
+  async function apiFetch(path, opts={}){
+    const url = path.startsWith('http') ? path : QA_API + path;
+    try {
+      const r = await fetch(url, { ...opts, headers: { 'Content-Type':'application/json', ...opts.headers } });
+      if(!r.ok) { const t = await r.text(); throw new Error(t.slice(0,200)); }
+      return await r.json();
+    } catch(e){ throw e; }
+  }
+
+  async function loadQuestions(){
+    const area = document.getElementById('questions-area');
+    const handledArea = document.getElementById('handled-area');
+    const handledList = document.getElementById('handled-list');
+    try {
+      const data = await apiFetch('/qa/live-coach/' + token);
+
+      // Update header
+      const cat = data.category || {};
+      const dayNames = ['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+      document.getElementById('intervenant-name').textContent = cat.intervenant || '?';
+      document.getElementById('live-day').textContent = dayNames[cat.day_of_week] || '?';
+      document.getElementById('live-schedule-detail').textContent = `${cat.label || ''} · ${String(cat.start_hour||'?').padStart(2,'0')}h`;
+
+      const students = data.students || [];
+      if(!students.length){
+        area.innerHTML = '<div class="empty">✨ Aucune question en attente pour ton live.</div>';
+        handledArea.style.display = 'none';
+        return;
+      }
+
+      // Separate pending vs treated
+      let totalPending = 0;
+      const pendingCards = [];
+      const handledCards = [];
+
+      students.forEach(g => {
+        const s = g.student || {};
+        const name = s.first_name || s.full_name || s.email || '?';
+        (g.questions || []).forEach(q => {
+          const isHandled = q.status === 'answered' || q.status === 'treated_in_live';
+          const card = {
+            name,
+            qId: q.id,
+            initial: q.initial || '',
+            qualified: q.qualified || '',
+            vraie: q.vraie_problematique || '',
+            besoin: q.vrai_besoin || '',
+            status: q.status,
+            threadLength: q.thread_length || 0,
+            createdAt: q.created_at || ''
+          };
+          if(isHandled) handledCards.push(card);
+          else { totalPending++; pendingCards.push(card); }
+        });
+      });
+
+      // Render pending
+      if(!pendingCards.length){
+        area.innerHTML = '<div class="empty">✨ Aucune question en attente. À ton live !</div>';
+      } else {
+        area.innerHTML = `<div style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-mute);text-transform:uppercase;font-weight:600;margin-bottom:10px">${totalPending} question${totalPending>1?'s':''} en attente</div>` +
+          pendingCards.map(c => `
+            <div class="card">
+              <div class="student">${c.name}</div>
+              <div class="date">${c.createdAt ? new Date(c.createdAt).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : ''} · ${c.threadLength} échanges LIA</div>
+              ${c.qualified ? `<div class="prob">${c.qualified}</div>` : `<div class="prob">${(c.initial||'').slice(0,120)}</div>`}
+              ${c.vraie ? `<div class="synth"><span>✦ Problématique :</span> ${c.vraie}</div>` : ''}
+              ${c.besoin ? `<div class="synth"><span>→ Besoin :</span> ${c.besoin}</div>` : ''}
+              <div class="card-actions">
+                <button class="btn-live" data-qid="${c.qId}" data-name="${c.name}" data-problem="${(c.qualified||c.initial||'').replace(/"/g,'&quot;')}">Traité en live</button>
+                <button class="btn-reply" data-qid="${c.qId}" data-name="${c.name}" data-problem="${(c.qualified||c.initial||'').replace(/"/g,'&quot;')}">Répondre</button>
+              </div>
+            </div>
+          `).join('');
+      }
+
+      // Render handled
+      if(handledCards.length){
+        handledArea.style.display = '';
+        handledList.innerHTML = handledCards.map(c => `
+          <div class="handled-item">
+            <span class="status ${c.status === 'answered' ? 'done' : 'live'}">${c.status === 'answered' ? '✔ Répondu' : '→ Live'}</span>
+            <span style="font-weight:600">${c.name}</span> · ${(c.qualified||c.initial||'').slice(0,80)}
+          </div>
+        `).join('');
+      } else {
+        handledArea.style.display = 'none';
+      }
+
+      // Bind events
+      document.querySelectorAll('.btn-live').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const qid = btn.dataset.qid;
+          if(!confirm('Marquer cette question comme « traitée en live » ?')) return;
+          try {
+            await apiFetch('/qa/live-coach/' + token + '/live/' + qid, { method: 'POST' });
+            loadQuestions();
+          } catch(e){ alert('Erreur: ' + e.message); }
+        });
+      });
+      document.querySelectorAll('.btn-reply').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentQId = btn.dataset.qid;
+          currentStudent = btn.dataset.name;
+          document.getElementById('reply-name').textContent = currentStudent;
+          document.getElementById('reply-problem').textContent = btn.dataset.problem;
+          document.getElementById('reply-text').value = '';
+          document.getElementById('overlay').hidden = false;
+        });
+      });
+
+    } catch(e){
+      area.innerHTML = '<div class="error">⚠ Erreur chargement : ' + e.message + '</div>';
+    }
+  }
+
+  document.getElementById('refresh-btn').addEventListener('click', loadQuestions);
+
+  document.getElementById('reply-cancel').addEventListener('click', () => {
+    document.getElementById('overlay').hidden = true;
+  });
+  document.getElementById('overlay').addEventListener('click', (ev) => {
+    if(ev.target === ev.currentTarget) document.getElementById('overlay').hidden = true;
+  });
+  document.getElementById('reply-confirm').addEventListener('click', async () => {
+    const reply = document.getElementById('reply-text').value.trim();
+    if(reply.length < 5){ alert('Réponse trop courte.'); return; }
+    if(!currentQId) return;
+    try {
+      await apiFetch('/qa/live-coach/' + token + '/answer/' + currentQId, {
+        method: 'POST',
+        body: JSON.stringify({ answer: reply, pertinence_score: 70 })
+      });
+      document.getElementById('overlay').hidden = true;
+      loadQuestions();
+    } catch(e){ alert('Erreur envoi: ' + e.message); }
+  });
+
+  // Load
+  await loadQuestions();
+  setInterval(loadQuestions, 30000);
+})();
+</script>
+</body>
+</html>
