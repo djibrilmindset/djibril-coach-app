@@ -440,6 +440,13 @@ body{
     <div id="prob-list"></div>
   </div>
 
+  <!-- PROBLÉMATIQUES TRAITÉES — questions répondues ou laissées pour le live -->
+  <div class="prob-section" id="handled-section" style="display:none;border-color:var(--jade);box-shadow:4px 4px 0 rgba(29,138,111,.25);margin-bottom:32px">
+    <h3 style="color:var(--jade)">✅ Problématiques traitées <span class="badge" id="handled-count" style="background:var(--jade)">0</span></h3>
+    <p style="font-family:var(--serif);font-style:italic;color:var(--ink-soft);font-size:.88rem;margin-bottom:14px">Questions répondues ou laissées pour le live ces 7 derniers jours.</p>
+    <div id="handled-list"></div>
+  </div>
+
   <!-- LIVES ADMIN — accès rapide vers les 4 collaborateurs + mes 2 catégories (Phase 5) -->
   <div class="lives-admin-nav" style="margin-bottom:32px;padding:18px 20px;background:rgba(232,168,149,.08);border:1.5px solid rgba(232,168,149,.4);border-radius:6px">
     <h3 style="font-family:var(--display);font-weight:900;font-size:1.05rem;color:var(--ink);margin-bottom:6px">Lives de la semaine</h3>
@@ -770,6 +777,43 @@ body{
         }
       });
     });
+  }
+
+  async function renderHandledSection(){
+    const section = document.getElementById('handled-section');
+    const list = document.getElementById('handled-list');
+    const count = document.getElementById('handled-count');
+    if(!section || !list || !count) return;
+    try {
+      const r = await qaCallCoach('GET', '/qa/coach/handled', null);
+      const handled = (r && r.handled) || [];
+      if(!handled.length){ section.style.display = 'none'; return; }
+      section.style.display = 'block';
+      count.textContent = handled.length;
+      const dayNames = ['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+      list.innerHTML = handled.map(q => {
+        const s = q.student || {};
+        const name = s.first_name || s.email || '?';
+        const synth = q.synthesis || {};
+        const statusIcon = q.status === 'answered' ? '✔' : '→';
+        const catInfo = q.live_category ? ` · ${dayNames[q.day_of_week]||''}` : '';
+        return `<div class="prob-item" style="border-left-color:var(--jade);opacity:0.85">
+          <div class="prob-item__left">
+            <div class="prob-item__name">${name}</div>
+            <div class="prob-item__date">${q.updated_at ? new Date(q.updated_at).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : ''}</div>
+            ${q.live_category ? `<span style="font-family:var(--mono);font-size:8px;letter-spacing:.06em;color:var(--jade);text-transform:uppercase;font-weight:600">${q.live_category.replace(/_/g,' ')}</span>` : ''}
+          </div>
+          <div class="prob-item__text">${q.qualified_question || q.initial_question || ''}</div>
+          <div class="prob-item__actions">
+            <span class="prob-status prob-status--${q.status === 'answered' ? 'replied_live' : 'live_cold'}" style="padding:3px 8px;border-radius:999px;font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase">
+              ${statusIcon} ${q.status === 'answered' ? 'Répondu' : 'Laissé pour le live'}
+            </span>
+          </div>
+        </div>`;
+      }).join('');
+    } catch(e){
+      section.style.display = 'none';
+    }
   }
 
   async function processProbAction(studentId, date, action, replyText){
@@ -1448,6 +1492,8 @@ body{
 
       // ── Problématiques du jour — render section ──────────────
       renderProbSection(students);
+      // ── Questions traitées récemment — async ─────────────────
+      renderHandledSection().catch(() => {});
       // ── Base de connaissance — async ────────────────────────
       loadKB().catch(e => console.warn('KB load failed:', e));
       // ── Approbation Mindset — async ───────────────────────────
