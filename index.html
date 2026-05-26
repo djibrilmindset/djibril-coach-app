@@ -676,6 +676,7 @@ body{
             date: q.qualified_at || q.created_at || '',
             coach: { status: 'pending' },
             qaId: q.id,
+            liveCategory: q.live_category || '',
             rawQ: q
           };
         });
@@ -700,9 +701,10 @@ body{
     count.textContent = problems.length;
     list.innerHTML = problems.map(p => {
       const status = p.coach.status || 'pending';
-      const statusLabel = status === 'live_cold' ? '← Live cold' :
-                          status === 'replied_live' ? '✔ Répondu + Live' : '';
-      return `<div class="prob-item" data-sid="${p.studentId}" data-date="${p.date}" data-qa-id="${p.qaId||''}" data-source="${p.source}">
+      const liveCat = p.liveCategory || p.rawQ?.live_category || '';
+      const statusLabel = status === 'live_cold' ? '← Laissé pour le live' :
+                          status === 'replied_live' ? '✔ Répondu' : '';
+      return `<div class="prob-item" data-sid="${p.studentId}" data-date="${p.date}" data-qa-id="${p.qaId||''}" data-source="${p.source}" data-live-cat="${liveCat}">
         <div class="prob-item__left">
           <div class="prob-item__name" data-action="show-detail">${p.studentName}</div>
           <div class="prob-item__date">${p.date ? new Date(p.date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}) : ''}</div>
@@ -711,7 +713,7 @@ body{
         <div class="prob-item__text">${p.problem}</div>
         <div class="prob-item__actions">
           ${status === 'pending'
-            ? `<button class="btn-prob-live" data-action="live">Au live</button>
+            ? `<button class="btn-prob-live" data-action="live">Laisser pour le live</button>
                <button class="btn-prob-reply" data-action="reply">Répondre</button>`
             : `<span class="prob-status prob-status--${status}">${statusLabel}</span>`
           }
@@ -731,8 +733,19 @@ body{
         const date = item.dataset.date;
         const source = item.dataset.source;
         const qaId = item.dataset.qaId;
+        const liveCat = item.dataset.liveCat;
+        // Find live day info from categories cache
+        let liveInfo = '';
+        if(liveCat && window._categoriesCache){
+          const cat = window._categoriesCache.find(c => c.id === liveCat);
+          if(cat){
+            const dayNames = ['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+            liveInfo = dayNames[cat.day_of_week] + ' ' + String(cat.start_hour).padStart(2,'0') + 'h · ' + cat.label;
+          }
+        }
+        const msg = liveInfo ? `Laisser "${(item.querySelector('.prob-item__text')||{}).textContent||''}" pour le live ${liveInfo} ?` : 'Laisser cette question pour le prochain live ?';
+        if(!confirm(msg)) return;
         if(source === 'qa' && qaId){
-          // Tag the QA question as live_cold
           await qaCallCoach('POST', '/qa/coach/tag/'+qaId, { tag: 'live_cold' });
         } else {
           await processProbAction(sid, date, 'live_cold', '');
@@ -1005,6 +1018,7 @@ body{
         headers: { 'apikey': SUPA_ANON }
       });
       const cats = await r.json();
+      window._categoriesCache = cats; // store for live button lookup
       const dayNames = ['','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
       const adminSlugMap = {
         cold_calling: 'https://ilies-coldcalling-admin.vercel.app/',
