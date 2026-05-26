@@ -525,10 +525,10 @@ body{
     }
     // 2. Sinon login silencieux avec l'email coach
     try {
-      const r = await fetch(API + '/auth/login', {
+      const r = await fetch(API + '/auth', {
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({email: COACH_EMAIL}),
+        body: JSON.stringify({email: COACH_EMAIL, firstName: 'Djibril', lastName: 'Pardin'}),
       });
       const data = await r.json();
       if(!r.ok || !data.token){ showBootError('Échec du bootstrap. Vérifie que ' + COACH_EMAIL + ' existe en base avec is_coach=true.'); return; }
