@@ -350,6 +350,15 @@ body{
 .btn-prob-live:hover{background:var(--jade);color:var(--paper)}
 .btn-prob-reply{background:rgba(74,60,140,.12);border-color:var(--indigo);color:var(--indigo)}
 .btn-prob-reply:hover{background:var(--indigo);color:var(--paper)}
+.mic-wrap{position:relative}
+.mic-wrap textarea{padding-right:48px!important}
+.mic-btn{position:absolute;top:6px;right:6px;width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(26,22,20,.18);background:rgba(255,252,245,.95);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--ink-soft);transition:all .15s;padding:0;z-index:3;user-select:none;-webkit-user-select:none;touch-action:none}
+.mic-btn:hover{border-color:var(--ember);color:var(--ember);background:var(--ember-soft);transform:scale(1.05)}
+.mic-btn.is-recording{background:var(--crit);color:var(--paper);border-color:var(--crit);animation:mic-pulse 1s ease-in-out infinite}
+.mic-btn.is-busy{opacity:.6;pointer-events:none;background:var(--gold);color:var(--paper);border-color:var(--gold)}
+@keyframes mic-pulse{0%,100%{box-shadow:0 0 0 0 rgba(199,62,58,.6)}50%{box-shadow:0 0 0 10px rgba(199,62,58,0)}}
+.mic-hint{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--ink-mute);margin-top:6px;font-weight:600;text-transform:uppercase;min-height:1em;line-height:1.4}
+.mic-hint.err{color:var(--crit)}.mic-hint.ok{color:var(--jade)}.mic-hint.busy{color:var(--gold)}
 .prob-item .prob-status{padding:3px 8px;border-radius:999px;font-family:var(--mono);font-size:8px;letter-spacing:.06em;font-weight:600;text-transform:uppercase}
 .prob-status--live_cold{background:rgba(29,138,111,.15);color:var(--jade);border:1px solid var(--jade)}
 .prob-status--replied_live{background:rgba(74,60,140,.15);color:var(--indigo);border:1px solid var(--indigo)}
@@ -803,10 +812,10 @@ body{
           ${problem}
         </div>
         <p style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-mute);text-transform:uppercase;font-weight:600;margin-bottom:6px">Ta réponse (sera aussi laissée pour le live) :</p>
-        <div style="display:flex;gap:6px;align-items:start">
-          <textarea id="prob-reply-text" placeholder="Écris ta réponse... ou clique sur 🎤 pour dicter" style="flex:1"></textarea>
-          <button id="prob-reply-dictate" class="btn-dictate" title="Dicter ta réponse" style="padding:10px 14px;font-size:18px;background:rgba(232,93,44,.1);border:1.5px solid var(--ember);border-radius:4px;cursor:pointer;min-width:44px">🎤</button>
+        <div class="mic-wrap" style="position:relative">
+          <textarea id="prob-reply-text" placeholder="Écris ta réponse... ou maintiens 🎤 pour dicter" style="padding-right:48px!important;width:100%;min-height:120px;padding:12px;font-family:var(--serif);font-size:.95rem;line-height:1.5;background:rgba(255,252,245,.85);border:1.5px solid rgba(26,22,20,.18);border-radius:4px;outline:none;resize:vertical"></textarea>
         </div>
+        <div class="mic-hint" id="prob-mic-hint"></div>
         <div class="prob-reply-actions">
           <button class="btn-cancel" id="cancelProbReply">Annuler</button>
           <button class="btn-confirm" id="confirmProbReply">Envoyer + laisser pour live ✦</button>
@@ -822,38 +831,8 @@ body{
       ov.hidden = true;
       load();
     });
-    // Dictée vocale
-    const dictateBtn = document.getElementById('prob-reply-dictate');
-    if(dictateBtn && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const recognizer = new SR();
-      recognizer.lang = 'fr-FR';
-      recognizer.continuous = false;
-      recognizer.interimResults = false;
-      dictateBtn.addEventListener('click', () => {
-        dictateBtn.style.background = 'var(--ember-deep)';
-        dictateBtn.style.color = 'var(--paper)';
-        dictateBtn.textContent = '🔴';
-        recognizer.start();
-      });
-      recognizer.onresult = (ev) => {
-        const text = ev.results[0][0].transcript;
-        const ta = document.getElementById('prob-reply-text');
-        ta.value = ta.value ? ta.value + ' ' + text : text;
-        ta.focus();
-        dictateBtn.style.background = 'rgba(232,93,44,.1)';
-        dictateBtn.style.color = 'var(--ink)';
-        dictateBtn.textContent = '🎤';
-      };
-      recognizer.onerror = () => {
-        dictateBtn.style.background = 'rgba(232,93,44,.1)';
-        dictateBtn.style.color = 'var(--ink)';
-        dictateBtn.textContent = '🎤';
-      };
-    } else if(dictateBtn) {
-      dictateBtn.style.opacity = '0.3';
-      dictateBtn.title = 'Dictée non disponible sur ce navigateur';
-    }
+    // Attache dictée vocale (MediaRecorder → ASR DashScope, même système que tracking)
+    setTimeout(() => attachMicTo('prob-reply-text', { hint: 'prob-mic-hint' }), 50);
   }
 
   function openProbReplyModalQA(studentId, date, studentName, problem, qaId){
@@ -871,10 +850,10 @@ body{
           ${problem}
         </div>
         <p style="font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--ink-mute);text-transform:uppercase;font-weight:600;margin-bottom:6px">Ta réponse (marquée "Répondu"):</p>
-        <div style="display:flex;gap:6px;align-items:start">
-          <textarea id="qa-prob-reply-text" placeholder="Écris ta réponse... ou clique sur 🎤 pour dicter" style="flex:1"></textarea>
-          <button id="qa-prob-dictate" class="btn-dictate" title="Dicter ta réponse" style="padding:10px 14px;font-size:18px;background:rgba(232,93,44,.1);border:1.5px solid var(--ember);border-radius:4px;cursor:pointer;min-width:44px">🎤</button>
+        <div class="mic-wrap" style="position:relative">
+          <textarea id="qa-prob-reply-text" placeholder="Écris ta réponse... ou maintiens 🎤 pour dicter" style="padding-right:48px!important;width:100%;min-height:120px;padding:12px;font-family:var(--serif);font-size:.95rem;line-height:1.5;background:rgba(255,252,245,.85);border:1.5px solid rgba(26,22,20,.18);border-radius:4px;outline:none;resize:vertical"></textarea>
         </div>
+        <div class="mic-hint" id="qa-mic-hint"></div>
         <div class="prob-reply-actions">
           <button class="btn-cancel" id="cancelQAProb">Annuler</button>
           <button class="btn-confirm" id="confirmQAProb">Envoyer la réponse ✦</button>
@@ -892,41 +871,11 @@ body{
       ov.hidden = true;
       load();
     });
-    // Dictée vocale QA
-    const qaDictateBtn = document.getElementById('qa-prob-dictate');
-    if(qaDictateBtn && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const recog = new SR();
-      recog.lang = 'fr-FR';
-      recog.continuous = false;
-      recog.interimResults = false;
-      qaDictateBtn.addEventListener('click', () => {
-        qaDictateBtn.style.background = 'var(--ember-deep)';
-        qaDictateBtn.style.color = 'var(--paper)';
-        qaDictateBtn.textContent = '🔴';
-        recog.start();
-      });
-      recog.onresult = (ev) => {
-        const text = ev.results[0][0].transcript;
-        const ta = document.getElementById('qa-prob-reply-text');
-        ta.value = ta.value ? ta.value + ' ' + text : text;
-        ta.focus();
-        qaDictateBtn.style.background = 'rgba(232,93,44,.1)';
-        qaDictateBtn.style.color = 'var(--ink)';
-        qaDictateBtn.textContent = '🎤';
-      };
-      recog.onerror = () => {
-        qaDictateBtn.style.background = 'rgba(232,93,44,.1)';
-        qaDictateBtn.style.color = 'var(--ink)';
-        qaDictateBtn.textContent = '🎤';
-      };
-    } else if(qaDictateBtn) {
-      qaDictateBtn.style.opacity = '0.3';
-      qaDictateBtn.title = 'Dictée non disponible sur ce navigateur';
-    }
+    // Attache dictée vocale QA
+    setTimeout(() => attachMicTo('qa-prob-reply-text', { hint: 'qa-mic-hint' }), 50);
   }
 
-  // ── MODÉRATION KB — Mindset pending entries (Djibril only) ──────────────
+  // ── MODÉRATION KB
   function renderKBPending(){
     const area = document.getElementById('kb-pending');
     if(!area) return;
@@ -2025,6 +1974,123 @@ body{
   document.addEventListener('keydown', e => {
     if(e.key === 'Escape') overlay.hidden = true;
   });
+
+  // ── MIC / ASR — Dictée vocale (identique tracking étudiant) ────────────
+  const ASR_API = 'https://nbnbsljqtolzzuqnkyae.supabase.co/functions/v1/asr-transcribe';
+  let _micActive = null;
+  function _setMicHint(el, text, cls){
+    if(typeof el === 'string') el = document.getElementById(el);
+    if(!el) return;
+    el.textContent = text || '';
+    el.className = 'mic-hint' + (cls ? ' '+cls : '');
+  }
+  async function _micStart(rec){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      _setMicHint(rec.hint, 'Micro non supporté par ce navigateur', 'err'); return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      let mime = 'audio/webm;codecs=opus';
+      if(!MediaRecorder.isTypeSupported(mime)) mime = 'audio/webm';
+      if(!MediaRecorder.isTypeSupported(mime)) mime = 'audio/mp4';
+      const mr = new MediaRecorder(stream, mime ? {mimeType:mime} : undefined);
+      const chunks = [];
+      mr.ondataavailable = e => { if(e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop());
+        rec.btn.classList.remove('is-recording');
+        const blob = new Blob(chunks, { type: mime || 'audio/webm' });
+        const recordedMs = Date.now() - (rec.startedAt || Date.now());
+        if(blob.size < 4000 || recordedMs < 600){
+          _setMicHint(rec.hint, 'Parle plus longtemps (1s min)', 'err');
+          _micActive = null; return;
+        }
+        rec.btn.classList.add('is-busy');
+        _setMicHint(rec.hint, 'Transcription (DashScope ASR)…', 'busy');
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const dataUrl = reader.result+'';
+          const b64 = dataUrl.split(',')[1];
+          try {
+            const tok = getCoachToken();
+            const r = await fetch(ASR_API + '/asr', {
+              method: 'POST',
+              headers: {'Content-Type':'application/json','Authorization':'Bearer '+tok},
+              body: JSON.stringify({ audio_base64: b64, mime: blob.type })
+            });
+            const data = await r.json();
+            rec.btn.classList.remove('is-busy');
+            if(data.error){ _setMicHint(rec.hint, 'Erreur : '+data.error, 'err'); _micActive = null; return; }
+            const txt = (data.text || '').trim();
+            if(!txt){ _setMicHint(rec.hint, 'Rien entendu — réessaye', 'err'); _micActive = null; return; }
+            if(rec.target){
+              const existing = rec.target.value || '';
+              const sep = existing && !existing.endsWith(' ') && !existing.endsWith('\n') ? ' ' : '';
+              rec.target.value = existing + sep + txt;
+              rec.target.dispatchEvent(new Event('input', {bubbles:true}));
+              rec.target.focus();
+            }
+            _setMicHint(rec.hint, '✦ Transcrit', 'ok');
+            setTimeout(()=>_setMicHint(rec.hint, ''), 2500);
+            _micActive = null;
+          } catch(e){
+            rec.btn.classList.remove('is-busy');
+            _setMicHint(rec.hint, 'Erreur réseau', 'err');
+            _micActive = null;
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+      rec.mr = mr;
+      rec.stream = stream;
+      rec.startedAt = Date.now();
+      mr.start();
+      rec.btn.classList.add('is-recording');
+      _setMicHint(rec.hint, '🎙 J\'écoute… relâche pour valider', 'ok');
+      _micActive = rec;
+    } catch(e){
+      _setMicHint(rec.hint, 'Micro refusé : '+(e.message||e), 'err');
+    }
+  }
+  function _micStop(rec){
+    if(rec && rec.mr && rec.mr.state === 'recording') rec.mr.stop();
+  }
+  function attachMicTo(elementId, opts){
+    opts = opts || {};
+    const el = document.getElementById(elementId);
+    if(!el) return false;
+    if(el.dataset.micAttached === '1') return true;
+    let wrap = el.parentElement;
+    if(!wrap.classList.contains('mic-wrap')){
+      wrap = document.createElement('div');
+      wrap.className = 'mic-wrap';
+      el.parentNode.insertBefore(wrap, el);
+      wrap.appendChild(el);
+    } else {
+      wrap.classList.add('mic-wrap');
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mic-btn';
+    btn.title = 'Parle au lieu d\'écrire — maintiens enfoncé';
+    btn.setAttribute('aria-label', 'Dicter à la voix');
+    btn.innerHTML = '🎤';
+    wrap.appendChild(btn);
+    let hint = opts.hint ? (typeof opts.hint === 'string' ? document.getElementById(opts.hint) : opts.hint) : wrap.nextElementSibling;
+    if(!hint || !hint.classList || !hint.classList.contains('mic-hint')){
+      hint = document.createElement('div');
+      hint.className = 'mic-hint';
+      wrap.parentNode.insertBefore(hint, wrap.nextSibling);
+    }
+    const rec = { wrap, btn, hint, target: el, mr: null, stream: null };
+    const start = (e)=>{ e.preventDefault(); if(_micActive) _micStop(_micActive); _micStart(rec); };
+    const stop  = (e)=>{ e.preventDefault(); if(_micActive === rec) _micStop(rec); };
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('mouseup', stop);
+    btn.addEventListener('mouseleave', (e)=>{ if(rec.btn.classList.contains('is-recording')) stop(e); });
+    el.dataset.micAttached = '1';
+    return true;
+  }
 
   // Auto-bootstrap puis load
   (async () => {
